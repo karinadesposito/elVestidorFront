@@ -19,9 +19,9 @@ const slides = [
   },
   {
     id: "online",
-    titulo: "Comprá cómodo",
+    titulo: "Tu estilo en tu lugar",
     etiqueta: "Especial online",
-    texto: "Armá tu look favorito y comprá desde donde quieras.",
+    texto: "Descubrí prendas que hablan de vos y elegí cómo llevarlas.",
     imagen: ventana,
     descripcion: "",
     accion: "Explorar",
