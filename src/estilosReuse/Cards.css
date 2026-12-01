@@ -1,4 +1,3 @@
-
 .card {
   position: relative;
   overflow: hidden;
@@ -87,7 +86,7 @@
 
 .categorias .card__visual {
   height: auto;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 2 / 3;
 }
 
 .categorias .card__visual img {
@@ -166,7 +165,7 @@
 
   .categorias .card__visual {
     height: auto;
-    aspect-ratio: 3 / 4;
+    aspect-ratio: 2 / 3;
   }
 
   .categorias .card__nombre {
@@ -182,7 +181,7 @@
   }
 
   .categorias .card__visual {
-    aspect-ratio: 4 / 5;
+    aspect-ratio: 2 / 3;
   }
 
   .categorias .card__nombre {

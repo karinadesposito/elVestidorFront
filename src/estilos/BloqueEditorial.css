@@ -72,11 +72,18 @@
 }
 
 .bloque-editorial__slide:not(.bloque-editorial__slide--navidad)
+  .bloque-editorial__imagen picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.bloque-editorial__slide:not(.bloque-editorial__slide--navidad)
   .bloque-editorial__imagen img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center 35%;
+  object-fit: contain;
+  object-position: center;
 }
 
 /* Texto */
