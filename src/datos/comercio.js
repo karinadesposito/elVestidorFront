@@ -5,7 +5,7 @@ export const comercio = {
   condicionIva: 'IVA Responsable Inscripto',
   domicilio: 'Pinto 680, Tandil, Provincia de Buenos Aires',
   horario: 'Lunes a sábado, de 09:00 a 20:30 hs',
-  email: 'pedidos@elvestidortandil.com.ar',
+  email: 'elvestidortandil@gmail.com',
   whatsapp: '249 438-0757',
   whatsappUrl: 'https://wa.me/5492494380757',
 }

@@ -67,15 +67,22 @@ function PiePagina() {
             <img
               className="pie-pagina__qr"
               src={qrDataFiscal}
-              alt={`Data Fiscal de ARCA, CUIT ${comercio.cuit}`}
+              alt="Código QR de Data Fiscal de ARCA"
               loading="lazy"
             />
             <div>
-              <p>{comercio.titular} · CUIT {comercio.cuit} · {comercio.condicionIva}</p>
-              <p>{comercio.domicilio} · {comercio.horario}</p>
               <p>
-                <a href={`mailto:${comercio.email}`}>{comercio.email}</a> · WhatsApp{' '}
+                Consultas: <a href={`mailto:${comercio.email}`}>{comercio.email}</a> · WhatsApp{' '}
                 <a href={comercio.whatsappUrl} target="_blank" rel="noreferrer">{comercio.whatsapp}</a>
+              </p>
+              <p>
+                <a
+                  href="https://www.argentina.gob.ar/produccion/defensadelconsumidor/formulario"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Defensa de las y los Consumidores. Para reclamos ingrese aquí
+                </a>
               </p>
             </div>
           </div>
