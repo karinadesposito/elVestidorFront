@@ -202,6 +202,16 @@ const INICIAR_PAGO = gql`
   ${DATOS_CHECKOUT}
 `
 
+const RECUPERAR_CARRITO_MP = gql`
+  mutation RecuperarCarritoMercadoPago($pedidoId: ID!) {
+    recuperarCarritoMercadoPago(pedidoId: $pedidoId) {
+      ...DatosCheckoutTienda
+    }
+  }
+  ${DATOS_CHECKOUT}
+`
+
+let recuperacionEnCurso = null
 let pagoEnCurso = false
 
 function texto(valor) {
@@ -403,7 +413,7 @@ function obtenerEnlacePendiente(pedido, codigoMetodo) {
 
 export async function obtenerPedidoCheckout() {
   // Valida el importe vigente antes de consultar el resumen o iniciar pago.
-  // El backend deja intactos los pedidos con pagos o que ya están en checkout.
+  // El backend deja intactos los pedidos con pagos abiertos o que ya están en checkout.
   await recalcularPedidoActivo()
 
   const { data } = await clienteTienda.query({
@@ -555,7 +565,7 @@ export async function iniciarPagoMercadoPago({
   pedidoId,
   totalConfirmado,
 }) {
-  if (pagoEnCurso) {
+  if (pagoEnCurso || recuperacionEnCurso) {
     throw new Error('El pago ya se está preparando.')
   }
 
@@ -717,50 +727,32 @@ export async function iniciarPagoMercadoPago({
   }
 }
 
-// Recuperación explícita desde el carrito. Ante cualquier pago registrado,
-// no modificamos el pedido: primero debe verificarse su estado en el backend.
+// El servidor decide si el intento se puede cerrar; la tienda no acredita pagos.
 export async function recuperarCarritoParaEditar(pedidoId) {
-  if (pagoEnCurso) {
-    throw new Error('Hay un pago preparándose. No podemos modificar el pedido todavía.')
+  if (pagoEnCurso) throw new Error('Hay un pago preparándose. No podemos modificar el pedido todavía.')
+  const id = String(pedidoId ?? '')
+  if (!id) throw new Error('No encontramos el carrito para recuperar.')
+  if (recuperacionEnCurso) {
+    if (recuperacionEnCurso.id !== id) throw new Error('El carrito cambió. Actualizá la página.')
+    return recuperacionEnCurso.promesa
   }
-
-  const pedido = await obtenerPedidoCheckout()
-
-  if (!pedido || String(pedido.id) !== String(pedidoId)) {
-    throw new Error('El carrito cambió. Actualizá la página antes de continuar.')
-  }
-
-  if (!pedido.active || pedido.totalQuantity < 1) {
-    throw new Error('Este pedido ya no está disponible para editar.')
-  }
-
-  if (pedido.state === 'AddingItems') return pedido
-
-  if (pedido.state !== 'ArrangingPayment') {
-    throw new Error('El estado actual de este pedido no permite editarlo.')
-  }
-
-  if (!Array.isArray(pedido.payments)) {
-    throw new Error('No pudimos comprobar los pagos del pedido. No se realizaron cambios.')
-  }
-
-  if (pedido.payments.length > 0) {
-    throw new Error(
-      'Este pedido tiene un intento de pago registrado. Para proteger tu compra, no podemos modificarlo hasta verificar su estado.',
+  const promesa = (async () => {
+    const pedido = await obtenerPedidoCheckout()
+    if (!pedido?.active || String(pedido.id) !== id || pedido.totalQuantity < 1) {
+      throw new Error('El carrito cambió o ya no está disponible para editar.')
+    }
+    if (pedido.state === 'AddingItems') return pedido
+    if (pedido.state !== 'ArrangingPayment') throw new Error('El estado actual del pedido no permite editarlo.')
+    const recuperado = await ejecutarMutacion(
+      RECUPERAR_CARRITO_MP, { pedidoId: id }, 'recuperarCarritoMercadoPago',
+      'No pudimos volver a habilitar el carrito.',
     )
-  }
-
-  const recuperado = await ejecutarMutacion(
-    PREPARAR_PAGO,
-    { estado: 'AddingItems' },
-    'transitionOrderToState',
-    'No pudimos volver a habilitar el carrito.',
-  )
-
-  if (recuperado.state !== 'AddingItems' || String(recuperado.id) !== String(pedidoId)) {
-    throw new Error('No pudimos confirmar que el carrito esté editable.')
-  }
-
-  olvidarCodigoPedidoPago()
-  return recuperado
+    if (recuperado.state !== 'AddingItems' || String(recuperado.id) !== id) {
+      throw new Error('No pudimos confirmar que el carrito esté editable.')
+    }
+    if (obtenerCodigoPedidoPago() === pedido.code) olvidarCodigoPedidoPago()
+    return recuperado
+  })()
+  recuperacionEnCurso = { id, promesa }
+  try { return await promesa } finally { recuperacionEnCurso = null }
 }

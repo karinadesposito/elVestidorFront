@@ -1,6 +1,6 @@
 
 import { useEffect, useRef, useState } from 'react'
-import { Outlet, useNavigate } from 'react-router-dom'
+import { Outlet, useNavigate, useLocation } from 'react-router-dom'
 
 import Barra from './Barra'
 import PiePagina from './PiePagina'
@@ -18,6 +18,7 @@ import {
 
 function TiendaLayout() {
   const navigate = useNavigate()
+  const ubicacion = useLocation()
   const [mostrarPromocionSale, setMostrarPromocionSale] = useState(false)
   const [carrito, setCarrito] = useState(null)
   const [carritoAbierto, setCarritoAbierto] = useState(false)
@@ -82,7 +83,12 @@ function TiendaLayout() {
     setErrorLinea(null)
 
     try {
-      setCarrito(await obtenerCarrito())
+      const actual = await obtenerCarrito()
+      setCarrito(actual)
+      if (actual?.estado === 'ArrangingPayment' && ubicacion.pathname !== '/checkout') {
+        await recuperarCarritoParaEditar(actual.id)
+        setCarrito(await obtenerCarrito())
+      }
     } catch (fallo) {
       setErrorCarrito(
         fallo.message || 'No pudimos consultar el carrito.',
@@ -115,6 +121,12 @@ function TiendaLayout() {
     setErrorLinea(null)
 
     try {
+      const actual = await obtenerCarrito()
+      setCarrito(actual)
+      if (actual?.estado === 'ArrangingPayment') {
+        await recuperarCarritoParaEditar(actual.id)
+        setCarrito(await obtenerCarrito())
+      }
       const resultado = await agregarAlCarrito(varianteId, cantidad)
 
       setCarrito(resultado)

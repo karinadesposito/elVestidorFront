@@ -1,7 +1,7 @@
 import FormularioEnvioZona from '../componentes/FormularioEnvioZona'
 import { seleccionarEnvioPorZona, envioZonaConfirmado, validarDireccionEnvioZona } from '../../servicios/envioZonaService'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import Contenedor from '../../componentesReuse/Contenedor'
 import Boton from '../../componentesReuse/Boton'
@@ -35,6 +35,7 @@ const CODIGO_MERCADO_PAGO = 'mercado-pago-checkout-pro'
 // La conciliación del worker puede necesitar hasta dos ciclos de dos minutos.
 const MAX_CONSULTAS_RETORNO = 90
 const INTERVALO_RETORNO_MS = 3000
+const INTERVALO_RECUPERACION_MS = 12000
 
 export function consultaCompraReintentable(fallo) {
   const errores = fallo?.graphQLErrors || fallo?.errors || []
@@ -113,8 +114,10 @@ function pagoCerradoSinAcreditacion(pedido) {
 
 function FinalizarCompra() {
   const ubicacion = useLocation()
+  const navigate = useNavigate()
   const parametros = new URLSearchParams(ubicacion.search)
   const esRetornoPago = parametros.has('retornoPago')
+  const retornoFallido = parametros.get('retornoPago') === 'failure'
 
   const [pedido, setPedido] = useState(null)
   const [comprador, setComprador] = useState(COMPRADOR_INICIAL)
@@ -233,6 +236,8 @@ function FinalizarCompra() {
     let activo = true
     let temporizador
     let consultas = 0
+    let ultimaRecuperacion = null
+    let ultimoIntentoRecuperacion = 0
 
     setCargando(true)
     setError('')
@@ -261,9 +266,37 @@ function FinalizarCompra() {
         if (esRetornoPago) {
           setMetodoPago(null)
 
+          const claveRecuperacion = JSON.stringify([resultado?.id, resultado?.state,
+            resultado?.payments?.map(pago => [pago.id, pago.state])])
+          const requiereRecuperacion = !compraConfirmada(resultado) && resultado?.active &&
+              (resultado.state === 'AddingItems' ||
+                (resultado.state === 'ArrangingPayment' &&
+                 (retornoFallido || pagoCerradoSinAcreditacion(resultado))))
+          if (requiereRecuperacion && (ultimaRecuperacion !== claveRecuperacion ||
+              Date.now() - ultimoIntentoRecuperacion >= INTERVALO_RECUPERACION_MS)) {
+            ultimaRecuperacion = claveRecuperacion
+            ultimoIntentoRecuperacion = Date.now()
+            try {
+              await recuperarCarritoParaEditar(resultado.id)
+              if (activo) {
+                olvidarCodigoPedidoPago()
+                navigate({ pathname: ubicacion.pathname, search: '' }, {
+                  replace: true,
+                  state: { carritoRecuperadoSinPago: resultado.code },
+                })
+              }
+              return
+            } catch (fallo) {
+              if (!activo) return
+              // El servidor puede rechazar la recuperación si el pago sigue
+              // procesándose. Conservamos el pedido y su referencia.
+              setError(fallo.message || 'No pudimos recuperar el carrito todavía.')
+            }
+          }
+
           const termino =
             compraConfirmada(resultado) ||
-            pagoCerradoSinAcreditacion(resultado)
+            (pagoCerradoSinAcreditacion(resultado) && !requiereRecuperacion)
 
           if (!termino) {
             if (consultas < MAX_CONSULTAS_RETORNO) {
@@ -328,7 +361,7 @@ function FinalizarCompra() {
       activo = false
       window.clearTimeout(temporizador)
     }
-  }, [esRetornoPago, revision])
+  }, [esRetornoPago, retornoFallido, revision, navigate, ubicacion.pathname])
 
   function invalidarDatosGuardados() {
     setDatosGuardados(false)
@@ -567,6 +600,12 @@ function FinalizarCompra() {
               : 'Completá tus datos y elegí cómo recibir tu pedido.'}
           </p>
         </header>
+
+        {editable && ubicacion.state?.carritoRecuperadoSinPago === pedido?.code && (
+          <p className="finalizar-compra__mensaje" role="status">
+            El pago anterior no quedó acreditado. Tu carrito está disponible para intentar nuevamente.
+          </p>
+        )}
 
         {error && (
           <p
