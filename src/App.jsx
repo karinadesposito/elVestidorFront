@@ -89,6 +89,7 @@ function App() {
         <Route path="cambios" element={<PaginaLegal pagina="cambios" />} />
         <Route path="privacidad" element={<PaginaLegal pagina="privacidad" />} />
         <Route path="contacto" element={<PaginaLegal pagina="contacto" />} />
+        <Route path="locales" element={<PaginaLegal pagina="locales" />} />
         <Route path="arrepentimiento" element={<Arrepentimiento />} />
 
         <Route

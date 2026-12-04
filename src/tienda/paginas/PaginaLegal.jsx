@@ -185,6 +185,48 @@ const paginas = {
       </dl>
     ),
   },
+
+  locales: {
+    titulo: 'Locales',
+    descripcion: "Visitá El Vestidor en Pinto 680 y Extraño Angel, local de Levi's, en 9 de Julio 750, Tandil.",
+    contenido: (
+      <>
+        <h2>El Vestidor</h2>
+        <p>
+          {comercio.domicilio}
+          <br />
+          {comercio.horario}
+          <br />
+          WhatsApp {whatsapp}
+          <br />
+          <a
+            href="https://www.google.com/maps/search/?api=1&query=El+Vestidor+Pinto+680+Tandil"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Cómo llegar
+          </a>
+        </p>
+
+        <h2>Extraño Angel · Levi's</h2>
+        <p>
+          También podés encontrarnos en Extraño Angel, local de Levi's.
+          <br />
+          9 de Julio 750, Tandil, Provincia de Buenos Aires
+          <br />
+          Teléfono <a href="tel:+542494449120">0249 444-9120</a>
+          <br />
+          <a
+            href="https://www.google.com/maps/search/?api=1&query=Extra%C3%B1o+Angel+9+de+Julio+750+Tandil"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Cómo llegar
+          </a>
+        </p>
+      </>
+    ),
+  },
 }
 
 function PaginaLegal({ pagina }) {

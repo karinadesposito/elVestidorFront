@@ -31,7 +31,7 @@ function PiePagina() {
         <div className="pie-pagina__grupo">
           <p>Información</p>
           <a href="/">Nosotros</a>
-          <a href="/">Locales</a>
+          <Link to="/locales">Locales</Link>
           <Link to="/terminos">Términos</Link>
           <Link to="/privacidad">Privacidad</Link>
         </div>
