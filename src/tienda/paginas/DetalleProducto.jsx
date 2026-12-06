@@ -7,6 +7,7 @@ import {
 } from 'react-router-dom'
 
 import Boton from '../../componentesReuse/Boton'
+import GuiaTalles from '../../componentesReuse/GuiaTalles'
 import { obtenerDetalleProducto } from '../../servicios/catalogoService'
 
 import '../../estilos/DetalleProducto.css'
@@ -452,11 +453,18 @@ function DetalleProducto() {
                 })}
               </div>
 
-              {tallesDisponibles.length === 0 && (
+                           {tallesDisponibles.length === 0 && (
                 <p className="detalle-producto__sin-stock">
                   No hay talles disponibles para este color.
                 </p>
               )}
+
+                            <GuiaTalles
+                marca={producto.marca}
+                genero={producto.genero}
+                tipo={producto.tipoProducto}
+                talles={producto.variantes.map(variante => variante.talle)}
+              />
             </div>
 
             <div className="detalle-producto__campo">

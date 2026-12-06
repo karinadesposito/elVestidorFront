@@ -20,8 +20,9 @@ function Arrepentimiento() {
   const [error, setError] = useState(null)
   const [codigo, setCodigo] = useState('')
 
-  useEffect(() => {
+    useEffect(() => {
     document.title = 'Botón de arrepentimiento | El Vestidor'
+    window.scrollTo({ top: 0, behavior: 'instant' })
   }, [])
 
   function manejarCampo(e) {

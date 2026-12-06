@@ -1,0 +1,97 @@
+/* Guía de talles - Mobile First */
+
+.guia-talles {
+  width: 100%;
+  min-width: 0;
+  margin: var(--espacio-3) 0;
+}
+
+.guia-talles__boton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: var(--espacio-3) 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-borde-suave);
+  background: transparent;
+  color: var(--color-texto-principal);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: var(--peso-medium);
+  cursor: pointer;
+  transition: color var(--transicion-rapida);
+}
+
+.guia-talles__boton:hover {
+  color: var(--color-acento-hover);
+}
+
+.guia-talles__boton span {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.guia-talles__contenido {
+  width: 100%;
+  min-width: 0;
+  padding: var(--espacio-3) 0;
+}
+
+.guia-talles__contenido h3 {
+  margin: 0 0 var(--espacio-3);
+  font-size: 0.875rem;
+  font-weight: var(--peso-semibold);
+}
+
+.guia-talles__tabla-contenedor {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.guia-talles__tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.guia-talles__tabla th,
+.guia-talles__tabla td {
+  padding: var(--espacio-2);
+  border: 1px solid var(--color-borde-suave);
+  white-space: nowrap;
+}
+
+.guia-talles__tabla th {
+  background: var(--color-fondo-editorial);
+  font-weight: var(--peso-semibold);
+}
+
+.guia-talles__tabla tbody tr:nth-child(even) {
+  background: var(--color-fondo-principal);
+}
+
+.guia-talles__nota {
+  margin: var(--espacio-3) 0 0;
+  color: var(--color-texto-secundario);
+  font-size: 0.75rem;
+  line-height: var(--linea-base);
+}
+
+/* Tablet */
+
+@media (min-width: 48rem) {
+  .guia-talles__tabla {
+    font-size: 0.875rem;
+  }
+}
+
+/* Desktop */
+
+@media (min-width: 64rem) {
+  .guia-talles__boton {
+    font-size: 1rem;
+  }
+}

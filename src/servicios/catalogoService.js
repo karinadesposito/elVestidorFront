@@ -403,8 +403,14 @@ function mapearDetalleProducto(producto) {
   return {
     id: producto.id,
     nombre: producto.name,
-    marca: producto.facetValues?.find(
+      marca: producto.facetValues?.find(
       valor => valor.facet?.code?.toLowerCase() === 'marca'
+    )?.name || '',
+    genero: producto.facetValues?.find(
+      valor => valor.facet?.code?.toLowerCase() === 'genero'
+    )?.name || '',
+    tipoProducto: producto.facetValues?.find(
+      valor => valor.facet?.code?.toLowerCase() === 'tipo-producto'
     )?.name || '',
     descripcion: producto.description || '',
     imagenes,

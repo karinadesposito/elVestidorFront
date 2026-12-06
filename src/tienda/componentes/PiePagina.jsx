@@ -87,6 +87,9 @@ function PiePagina() {
             </div>
           </div>
         </div>
+        <p className="pie-pagina__copyright">
+          © {new Date().getFullYear()} El Vestidor Tandil. Todos los derechos reservados.
+        </p>
       </Contenedor>
     </footer>
   )
