@@ -14,8 +14,8 @@ function PiePagina() {
       <Contenedor className="pie-pagina__contenedor">
         <div className="pie-pagina__marca">
           <div className="pie-pagina__logos">
-            <img className="pie-pagina__simbolo" src={logoSimbolo} alt="" />
-            <img className="pie-pagina__logo" src={logoMarca} alt="El Vestidor" />
+            <img className="pie-pagina__simbolo" src={logoSimbolo} alt="" width={512} height={512} />
+            <img className="pie-pagina__logo" src={logoMarca} alt="El Vestidor" width={1571} height={177} />
           </div>
 
 
@@ -54,7 +54,7 @@ function PiePagina() {
             rel="noreferrer"
             aria-label="JuarezDevs"
           >
-            <img src={logoJuarezdevs} alt="JuarezDevs" />
+            <img src={logoJuarezdevs} alt="JuarezDevs" width={400} height={204} />
           </a>
         </div>
 
@@ -68,6 +68,8 @@ function PiePagina() {
               className="pie-pagina__qr"
               src={qrDataFiscal}
               alt="Código QR de Data Fiscal de ARCA"
+              width={400}
+              height={400}
               loading="lazy"
             />
             <div>

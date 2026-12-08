@@ -1,9 +1,9 @@
-
 import { useEffect, useRef, useState } from 'react'
 import { useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import Contenedor from '../../componentesReuse/Contenedor'
 import Boton from '../../componentesReuse/Boton'
 import ProductoCard from '../componentes/ProductoCard'
+import ProductoCardSkeleton from '../componentes/ProductoCardSkeleton'
 import {
   obtenerCatalogo,
   obtenerFiltrosCatalogo,
@@ -527,8 +527,22 @@ function ContenidoCatalogo({
 
           {error && <p role="alert">{error}</p>}
 
-          {cargando ? (
-            <p role="status">Cargando productos...</p>
+         {cargando ? (
+  <>
+    <p className="producto-card-skeleton__estado" role="status">
+      Cargando productos...
+    </p>
+    <section
+      className="grilla grilla--productos categoria__grilla"
+      aria-hidden="true"
+    >
+      {Array.from({ length: 4 }, (_, indice) => (
+        <ProductoCardSkeleton key={indice} />
+      ))}
+    </section>
+  </>
+
+
           ) : productos.length > 0 ? (
             <section
               className="grilla grilla--productos categoria__grilla"
