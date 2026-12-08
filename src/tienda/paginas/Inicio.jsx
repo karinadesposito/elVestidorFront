@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { establecerCanonical } from '../utilidades/seo'
 import Portada from '../componentes/Portada'
 import Categorias from '../componentes/Categorias'
 import Cinta from '../../componentesReuse/Cinta'
@@ -23,6 +24,7 @@ function Inicio() {
       document.head.appendChild(meta)
     }
     meta.content = "Comprá indumentaria Levi's y EQUUS para hombre y mujer en El Vestidor Tandil. Visitá nuestro local en Pinto 680 o comprá online."
+    return establecerCanonical('/')
   }, [])
 
   return (

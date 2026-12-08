@@ -11,6 +11,7 @@ import ClubConfirmado from './tienda/paginas/ClubConfirmado'
 import PaginaLegal from './tienda/paginas/PaginaLegal'
 import Arrepentimiento from './tienda/paginas/Arrepentimiento'
 import PaginaNoEncontrada from './tienda/paginas/PaginaNoEncontrada'
+import ControlIndexacion from './componentesReuse/ControlIndexacion'
 const AuthProvider = lazy(() =>
   import('./admin/contexto/AuthContext').then(({ AuthProvider }) => ({ default: AuthProvider }))
 )
@@ -27,6 +28,7 @@ const Envios = lazy(() => import('./admin/paginas/Envios'))
 
 function App() {
   return (
+    <ControlIndexacion>
     <Routes>
       <Route
         path="/admin"
@@ -65,7 +67,7 @@ function App() {
         />
 
         <Route
-          path="catalogo/producto/:productoId"
+          path="catalogo/producto/:referenciaProducto"
           element={<DetalleProducto />}
         />
 
@@ -93,7 +95,7 @@ function App() {
         <Route path="arrepentimiento" element={<Arrepentimiento />} />
 
         <Route
-          path="sale/producto/:productoId"
+          path="sale/producto/:referenciaProducto"
           element={<DetalleProducto />}
         />
 
@@ -113,7 +115,7 @@ function App() {
         />
 
         <Route
-          path=":genero/producto/:productoId"
+          path=":genero/producto/:referenciaProducto"
           element={<DetalleProducto />}
         />
 
@@ -132,6 +134,7 @@ function App() {
         />
       </Route>
     </Routes>
+    </ControlIndexacion>
   )
 }
 

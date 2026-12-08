@@ -3,6 +3,7 @@ import { useId, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import Boton from '../../componentesReuse/Boton'
+import { obtenerRutaProducto } from '../utilidades/seo'
 
 const formatoPrecio = new Intl.NumberFormat('es-AR', {
   style: 'currency',
@@ -16,7 +17,7 @@ function ProductoCard({
   alAgregarAlCarrito,
   cargandoCarrito = false,
 }) {
-  const { genero } = useParams()
+  const { genero, generoSale } = useParams()
 
   const [imagenFallida, setImagenFallida] = useState(null)
   const [indiceImagen, setIndiceImagen] = useState(0)
@@ -113,9 +114,7 @@ function ProductoCard({
     tienePrecio &&
     typeof alAgregarAlCarrito === 'function'
 
-  const rutaDetalle = producto.productoId
-    ? `/${genero || 'catalogo'}/producto/${producto.productoId}`
-    : null
+  const rutaDetalle = obtenerRutaProducto(producto, generoSale || genero)
 
   function cambiarImagen(direccion) {
     if (imagenes.length <= 1) return

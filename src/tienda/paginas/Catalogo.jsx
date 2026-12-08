@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { useOutletContext, useParams, useSearchParams } from 'react-router-dom'
+import { useOutletContext, useParams, useSearchParams, useLocation } from 'react-router-dom'
 import PaginaNoEncontrada from './PaginaNoEncontrada'
+import { establecerCanonical } from '../utilidades/seo'
 import Contenedor from '../../componentesReuse/Contenedor'
 import Boton from '../../componentesReuse/Boton'
 import ProductoCard from '../componentes/ProductoCard'
@@ -118,6 +119,7 @@ function ContenidoCatalogo({
   alAgregarAlCarrito,
   cargandoCarrito,
 }) {
+  const { pathname, search } = useLocation()
   const esSale = genero === 'sale' || Boolean(generoSale)
   const titulo = general
     ? busqueda ? `Resultados para «${busqueda}»` : 'Todos los productos'
@@ -141,22 +143,16 @@ function ContenidoCatalogo({
 
     meta.content = descripcion
 
-    let canonical = document.querySelector('link[rel="canonical"]')
-
-    if (!canonical) {
-      canonical = document.createElement('link')
-      canonical.rel = 'canonical'
-      document.head.appendChild(canonical)
-    }
-
-    canonical.href = `${window.location.origin}${window.location.pathname}`
+    const limpiarCanonical = establecerCanonical(
+      general && new URLSearchParams(search).has('q') ? null : pathname,
+    )
 
     return () => {
       document.title = "El Vestidor Tandil | Levi's, EQUUS e indumentaria"
       meta.content = "Descubrí Levi's, EQUUS, indumentaria y calzado para mujer y hombre en El Vestidor Tandil. Explorá nuestra colección y comprá online."
-      canonical.remove()
+      limpiarCanonical()
     }
-  }, [titulo, categoria, genero, esSale])
+  }, [titulo, categoria, genero, esSale, general, pathname, search])
 
   const [configuracion, setConfiguracion] = useState(null)
   const [marcas, setMarcas] = useState([])
