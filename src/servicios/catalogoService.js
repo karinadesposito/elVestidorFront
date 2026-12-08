@@ -524,13 +524,20 @@ export async function obtenerDetalleProducto(referenciaProducto) {
     throw new Error('No pudimos identificar el producto.')
   }
 
-  const { data } = await clienteTienda.query({
+  let { data } = await clienteTienda.query({
     query: OBTENER_DETALLE_PRODUCTO,
-    variables: /^\d+$/.test(referencia)
-      ? { id: referencia }
-      : { slug: referencia },
+    variables: { slug: referencia },
     fetchPolicy: 'network-only',
   })
+
+  if (!data?.product && /^\d+$/.test(referencia)) {
+    const resultadoPorId = await clienteTienda.query({
+      query: OBTENER_DETALLE_PRODUCTO,
+      variables: { id: referencia },
+      fetchPolicy: 'network-only',
+    })
+    data = resultadoPorId.data
+  }
 
   if (!data?.product) {
     throw new Error('El producto no está disponible.')
