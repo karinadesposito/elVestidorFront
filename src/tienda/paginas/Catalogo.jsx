@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useOutletContext, useParams, useSearchParams } from 'react-router-dom'
+import PaginaNoEncontrada from './PaginaNoEncontrada'
 import Contenedor from '../../componentesReuse/Contenedor'
 import Boton from '../../componentesReuse/Boton'
 import ProductoCard from '../componentes/ProductoCard'
@@ -9,6 +10,11 @@ import {
   obtenerFiltrosCatalogo,
 } from '../../servicios/catalogoService'
 import '../../estilos/Categoria.css'
+import {
+  obtenerEtiquetaGenero,
+  obtenerRutaCatalogoBase,
+  validarRutaCatalogo,
+} from '../utilidades/rutasTienda'
 
 const TIPOS_POR_CATEGORIA = {
   jeans: ['jean'],
@@ -607,6 +613,32 @@ function Catalogo({ soloTemporada = false, general = false }) {
     agregarProductoAlCarrito,
     cargandoCarrito,
   } = useOutletContext()
+
+  const generoValidacion = generoSale ? 'sale' : genero
+  const rutaValida = validarRutaCatalogo({
+    genero: generoValidacion,
+    categoria,
+    generoSale,
+    soloTemporada,
+    general,
+  })
+
+  if (!rutaValida) {
+    const generoDestino = generoValidacion === 'sale' ? generoSale : genero
+    const etiquetaBoton = categoria
+      ? `Ver ${obtenerEtiquetaGenero(generoDestino)}`
+      : 'Ir al catálogo'
+
+    return (
+      <PaginaNoEncontrada
+        titulo="Categoría no encontrada"
+        descripcion="La categoría que buscaste no está disponible en este momento."
+        detalle="Verificá la dirección o continuá desde una sección válida de El Vestidor."
+        etiquetaBoton={etiquetaBoton}
+        rutaBoton={obtenerRutaCatalogoBase({ genero: generoValidacion, generoSale })}
+      />
+    )
+  }
 
   return (
     <ContenidoCatalogo

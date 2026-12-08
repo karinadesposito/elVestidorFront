@@ -6,11 +6,18 @@ import {
   useParams,
 } from 'react-router-dom'
 
+import PaginaNoEncontrada from './PaginaNoEncontrada'
+
 import Boton from '../../componentesReuse/Boton'
 import GuiaTalles from '../../componentesReuse/GuiaTalles'
 import { obtenerDetalleProducto } from '../../servicios/catalogoService'
 
 import '../../estilos/DetalleProducto.css'
+import {
+  coincideGeneroProductoConRuta,
+  obtenerRutaCatalogoBase,
+  validarRutaCatalogo,
+} from '../utilidades/rutasTienda'
 
 const formatoPrecio = new Intl.NumberFormat('es-AR', {
   style: 'currency',
@@ -22,6 +29,7 @@ const formatoPrecio = new Intl.NumberFormat('es-AR', {
 function DetalleProducto() {
   const { genero: generoRuta, productoId } = useParams()
   const genero = generoRuta || 'sale'
+  const rutaProductoValida = validarRutaCatalogo({ genero })
 
   const {
     agregarProductoAlCarrito,
@@ -31,6 +39,7 @@ function DetalleProducto() {
   const [producto, setProducto] = useState(null)
   const [cargando, setCargando] = useState(true)
   const [errorCarga, setErrorCarga] = useState('')
+  const [productoNoEncontrado, setProductoNoEncontrado] = useState(false)
 
   const [colorId, setColorId] = useState('')
   const [talleId, setTalleId] = useState('')
@@ -48,6 +57,10 @@ function DetalleProducto() {
     : ''
 
   useEffect(() => {
+    if (!producto || productoNoEncontrado || !rutaProductoValida) {
+      return undefined
+    }
+
     const titulo = nombreSEO
       ? `${nombreSEO} | El Vestidor Tandil`
       : 'Producto | El Vestidor Tandil'
@@ -83,20 +96,35 @@ function DetalleProducto() {
       meta.content = "Descubrí Levi's, EQUUS, indumentaria y calzado para mujer y hombre en El Vestidor Tandil. Explorá nuestra colección y comprá online."
       canonical.remove()
     }
-  }, [nombreSEO])
+  }, [nombreSEO, producto, productoNoEncontrado, rutaProductoValida])
 
   useEffect(() => {
     let activo = true
 
     async function cargarProducto() {
+      if (!rutaProductoValida) {
+        setProducto(null)
+        setProductoNoEncontrado(false)
+        setErrorCarga('')
+        setCargando(false)
+        return
+      }
+
       setCargando(true)
       setErrorCarga('')
       setProducto(null)
+      setProductoNoEncontrado(false)
 
       try {
         const resultado = await obtenerDetalleProducto(productoId)
 
         if (!activo) return
+
+        if (!coincideGeneroProductoConRuta(genero, resultado.genero)) {
+          setProductoNoEncontrado(true)
+          setCargando(false)
+          return
+        }
 
         setProducto(resultado)
 
@@ -116,6 +144,11 @@ function DetalleProducto() {
         setErrorCompra('')
       } catch (fallo) {
         if (activo) {
+          if (fallo.message === 'El producto no está disponible.') {
+            setProductoNoEncontrado(true)
+            return
+          }
+
           setErrorCarga(
             fallo.message || 'No pudimos cargar el producto.',
           )
@@ -132,7 +165,7 @@ function DetalleProducto() {
     return () => {
       activo = false
     }
-  }, [productoId])
+  }, [productoId, genero, rutaProductoValida])
 
   const colorSeleccionado = producto?.colores.find(
     color => String(color.id ?? 'unico') === colorId,
@@ -245,15 +278,27 @@ function DetalleProducto() {
     )
   }
 
+  if (!rutaProductoValida || productoNoEncontrado) {
+    return (
+      <PaginaNoEncontrada
+        titulo="Producto no encontrado"
+        descripcion="El producto que buscaste no existe o no corresponde a esta sección."
+        detalle="Podés continuar desde una categoría válida de El Vestidor."
+        etiquetaBoton="Volver al catálogo"
+        rutaBoton={obtenerRutaCatalogoBase({ genero })}
+      />
+    )
+  }
+
   if (errorCarga || !producto) {
     return (
       <main className="detalle-producto">
         <div className="detalle-producto__contenedor">
           <p role="alert">
-            {errorCarga || 'Producto no encontrado.'}
+            {errorCarga || 'No pudimos cargar el producto.'}
           </p>
 
-          <Link to={`/${genero}`}>
+          <Link to={obtenerRutaCatalogoBase({ genero })}>
             Volver al catálogo
           </Link>
         </div>

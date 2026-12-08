@@ -10,7 +10,7 @@ import FinalizarCompra from './tienda/paginas/FinalizarCompra'
 import ClubConfirmado from './tienda/paginas/ClubConfirmado'
 import PaginaLegal from './tienda/paginas/PaginaLegal'
 import Arrepentimiento from './tienda/paginas/Arrepentimiento'
-
+import PaginaNoEncontrada from './tienda/paginas/PaginaNoEncontrada'
 const AuthProvider = lazy(() =>
   import('./admin/contexto/AuthContext').then(({ AuthProvider }) => ({ default: AuthProvider }))
 )
@@ -56,7 +56,7 @@ function App() {
         </Route>
       </Route>
 
-      <Route element={<TiendaLayout />}>
+            <Route element={<TiendaLayout />}>
         <Route index element={<Inicio />} />
 
         <Route
@@ -120,6 +120,15 @@ function App() {
         <Route
           path=":genero/:categoria"
           element={<Catalogo />}
+        />
+
+        <Route
+          path="*"
+          element={
+            <PaginaNoEncontrada
+              detalle="Revisá la dirección o continuá desde una sección activa de la tienda."
+            />
+          }
         />
       </Route>
     </Routes>

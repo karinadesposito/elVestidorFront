@@ -1,0 +1,130 @@
+.pagina-404.seccion {
+  display: flex;
+  align-items: center;
+  min-height: 23rem;
+  padding-block: var(--espacio-5);
+  background: var(--color-fondo-principal);
+}
+
+.pagina-404 > .contenedor {
+  width: 100%;
+}
+
+.pagina-404__bloque {
+  display: grid;
+  justify-items: center;
+  gap: var(--espacio-2);
+  padding: var(--espacio-3) 0;
+  text-align: center;
+}
+
+.pagina-404__simbolo {
+  display: grid;
+  place-items: center;
+  width: 6rem;
+  aspect-ratio: 1;
+}
+
+.pagina-404__simbolo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform-origin: 50% 28%;
+  animation: pagina-404-balanceo 2s ease-in-out 2;
+}
+
+.pagina-404__codigo {
+  color: var(--color-texto-secundario);
+  font-size: 0.6875rem;
+  font-weight: var(--peso-medium);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.pagina-404__bloque h1 {
+  max-width: 30ch;
+  color: var(--color-texto-fuerte);
+  font-size: 1.25rem;
+  font-weight: var(--peso-medium);
+  line-height: 1.35;
+}
+
+.pagina-404__descripcion {
+  max-width: 32rem;
+  color: var(--color-texto-secundario);
+  font-size: 0.8125rem;
+}
+
+.pagina-404__acciones {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espacio-3);
+  width: 100%;
+  margin-top: var(--espacio-3);
+}
+
+.pagina-404__acciones .boton {
+  min-height: 2.75rem;
+  font-size: 0.75rem;
+}
+
+.pagina-404__acciones .boton--primario {
+  width: min(100%, 12rem);
+  font-weight: var(--peso-medium);
+}
+
+.pagina-404__acciones .boton--enlace {
+  min-height: 2rem;
+  padding: 0 var(--espacio-2);
+}
+
+@keyframes pagina-404-balanceo {
+  0%,
+  50%,
+  100% {
+    transform: rotate(0deg);
+  }
+
+  25% {
+    transform: rotate(9deg);
+  }
+
+  75% {
+    transform: rotate(-9deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pagina-404__simbolo img {
+    animation: none;
+  }
+}
+
+@media (min-width: 48rem) {
+  .pagina-404.seccion {
+    min-height: 25rem;
+  }
+
+  .pagina-404__simbolo {
+    width: 7rem;
+  }
+
+  .pagina-404__bloque h1 {
+    font-size: 1.375rem;
+  }
+
+  .pagina-404__descripcion {
+    font-size: 0.875rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .pagina-404.seccion {
+    min-height: 27rem;
+  }
+
+  .pagina-404__bloque h1 {
+    font-size: 1.5rem;
+  }
+}
