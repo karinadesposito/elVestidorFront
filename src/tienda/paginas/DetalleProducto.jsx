@@ -3,10 +3,13 @@ import { useEffect, useState } from 'react'
 import {
   Link,
   useOutletContext,
+  useLocation,
+  useNavigate,
   useParams,
 } from 'react-router-dom'
 
 import PaginaNoEncontrada from './PaginaNoEncontrada'
+import { establecerCanonical, obtenerRutaProducto } from '../utilidades/seo'
 
 import Boton from '../../componentesReuse/Boton'
 import GuiaTalles from '../../componentesReuse/GuiaTalles'
@@ -27,9 +30,11 @@ const formatoPrecio = new Intl.NumberFormat('es-AR', {
 })
 
 function DetalleProducto() {
-  const { genero: generoRuta, productoId } = useParams()
-  const genero = generoRuta || 'sale'
-  const rutaProductoValida = validarRutaCatalogo({ genero })
+  const { genero: generoRuta, referenciaProducto } = useParams()
+  const genero = generoRuta || 'catalogo'
+  const rutaProductoValida = genero === 'catalogo' || validarRutaCatalogo({ genero })
+  const navigate = useNavigate()
+  const { pathname, search, hash } = useLocation()
 
   const {
     agregarProductoAlCarrito,
@@ -81,20 +86,12 @@ function DetalleProducto() {
 
     meta.content = descripcion
 
-    let canonical = document.querySelector('link[rel="canonical"]')
-
-    if (!canonical) {
-      canonical = document.createElement('link')
-      canonical.rel = 'canonical'
-      document.head.appendChild(canonical)
-    }
-
-    canonical.href = `${window.location.origin}${window.location.pathname}`
+    const limpiarCanonical = establecerCanonical(obtenerRutaProducto(producto))
 
     return () => {
       document.title = "El Vestidor Tandil | Levi's, EQUUS e indumentaria"
       meta.content = "Descubrí Levi's, EQUUS, indumentaria y calzado para mujer y hombre en El Vestidor Tandil. Explorá nuestra colección y comprá online."
-      canonical.remove()
+      limpiarCanonical()
     }
   }, [nombreSEO, producto, productoNoEncontrado, rutaProductoValida])
 
@@ -116,13 +113,19 @@ function DetalleProducto() {
       setProductoNoEncontrado(false)
 
       try {
-        const resultado = await obtenerDetalleProducto(productoId)
+        const resultado = await obtenerDetalleProducto(referenciaProducto)
 
         if (!activo) return
 
-        if (!coincideGeneroProductoConRuta(genero, resultado.genero)) {
+        if (genero !== 'catalogo' && !coincideGeneroProductoConRuta(genero, resultado.genero)) {
           setProductoNoEncontrado(true)
           setCargando(false)
+          return
+        }
+
+        const rutaDefinitiva = obtenerRutaProducto(resultado)
+        if (rutaDefinitiva && pathname !== rutaDefinitiva) {
+          navigate(`${rutaDefinitiva}${search}${hash}`, { replace: true })
           return
         }
 
@@ -165,7 +168,7 @@ function DetalleProducto() {
     return () => {
       activo = false
     }
-  }, [productoId, genero, rutaProductoValida])
+  }, [referenciaProducto, genero, rutaProductoValida, pathname, search, hash, navigate])
 
   const colorSeleccionado = producto?.colores.find(
     color => String(color.id ?? 'unico') === colorId,

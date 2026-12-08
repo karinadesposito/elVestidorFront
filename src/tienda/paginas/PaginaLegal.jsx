@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { establecerCanonical } from '../utilidades/seo'
 import Contenedor from '../../componentesReuse/Contenedor'
 import { comercio } from '../../datos/comercio'
 import '../../estilos/Legales.css'
@@ -242,7 +243,8 @@ function PaginaLegal({ pagina }) {
       document.head.appendChild(meta)
     }
     meta.content = descripcion
-  }, [titulo, descripcion])
+    return establecerCanonical(`/${pagina}`)
+  }, [titulo, descripcion, pagina])
 
   return (
     <main className="legal">

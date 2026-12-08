@@ -1,4 +1,3 @@
-
 import { gql } from '@apollo/client'
 import clienteTienda from './clienteTienda'
 
@@ -38,6 +37,7 @@ const OBTENER_CATALOGO = gql`
       items {
         id
         productoId
+        slug
         nombre
         marca
         colorId
@@ -81,9 +81,10 @@ const OBTENER_CATALOGO = gql`
 `
 
 const OBTENER_DETALLE_PRODUCTO = gql`
-  query ObtenerDetalleProducto($id: ID!) {
-    product(id: $id) {
+  query ObtenerDetalleProducto($id: ID, $slug: String) {
+    product(id: $id, slug: $slug) {
       id
+      slug
       name
       description
       facetValues {
@@ -256,6 +257,7 @@ function mapearCard(card) {
   return {
     id: card.id,
     productoId: card.productoId,
+    slug: card.slug,
     nombre: card.nombre,
     marca: card.marca,
     colorId: card.colorId,
@@ -402,6 +404,7 @@ function mapearDetalleProducto(producto) {
 
   return {
     id: producto.id,
+    slug: producto.slug,
     nombre: producto.name,
       marca: producto.facetValues?.find(
       valor => valor.facet?.code?.toLowerCase() === 'marca'
@@ -514,16 +517,18 @@ export async function obtenerCatalogo({
   }
 }
 
-export async function obtenerDetalleProducto(productoId) {
-  const id = String(productoId ?? '').trim()
+export async function obtenerDetalleProducto(referenciaProducto) {
+  const referencia = String(referenciaProducto ?? '').trim()
 
-  if (!id) {
+  if (!referencia) {
     throw new Error('No pudimos identificar el producto.')
   }
 
   const { data } = await clienteTienda.query({
     query: OBTENER_DETALLE_PRODUCTO,
-    variables: { id },
+    variables: /^\d+$/.test(referencia)
+      ? { id: referencia }
+      : { slug: referencia },
     fetchPolicy: 'network-only',
   })
 
@@ -536,7 +541,7 @@ export async function obtenerDetalleProducto(productoId) {
   let ofertas = new Map()
 
   try {
-    ofertas = await obtenerOfertasPorVariante(id)
+    ofertas = await obtenerOfertasPorVariante(detalle.id)
   } catch (error) {
     console.warn(
       'No se pudieron recuperar las ofertas del producto.',
