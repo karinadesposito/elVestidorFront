@@ -16,8 +16,10 @@ export default function FormularioEnvioZona({ valor, onCambiar, deshabilitado })
     let vigente = true
     const demora = setTimeout(() => {
       obtenerLocalidadesEnvio(provincia, postal).then(opciones => {
-        if (vigente) setConsulta({ clave, opciones, error: opciones.length ? ''
-          : 'No encontramos ese código postal en la provincia elegida. Revisalo o consultanos antes de comprar.' })
+        if (vigente) setConsulta({
+          clave, opciones, error: opciones.length ? ''
+            : 'No encontramos ese código postal en la provincia elegida. Revisalo o consultanos antes de comprar.'
+        })
       }).catch(() => {
         if (vigente) setConsulta({ clave, opciones: [], error: 'No pudimos consultar las localidades. Revisá tu conexión y volvé a ingresar el código postal.' })
       })
@@ -77,6 +79,5 @@ export default function FormularioEnvioZona({ valor, onCambiar, deshabilitado })
       </div>
     </div>
     <p>Elegí provincia, ingresá el código postal y seleccioná tu localidad. Al guardar confirmamos el costo del envío.</p>
-    <small>Localidades y códigos postales de referencia: <a href="https://www.oca.com.ar/Busquedas/CodigosPostales" target="_blank" rel="noreferrer">OCA</a>.</small>
   </fieldset>
 }

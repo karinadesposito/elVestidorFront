@@ -51,7 +51,7 @@ const COLORES_ESTADO = {
   Cancelled: "fondo-gris",
 };
 
-const EMPRESAS_ENVIO = ["Correo Argentino", "Andreani", "OCA", "Via Cargo", "Envío propio"];
+const EMPRESAS_ENVIO = ["Correo Argentino", "Andreani", "Via Cargo", "Envío propio"];
 
 const DATOS_ENVIO_INICIALES = { empresaEnvio: "", codigoSeguimiento: "" };
 
