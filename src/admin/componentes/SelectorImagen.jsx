@@ -41,6 +41,7 @@ function SelectorImagen({
   archivo = null,
   onSeleccionarArchivo,
   deshabilitado = false,
+  mostrarMiniatura = true,
   imagenesActuales = [],
   archivos = [],
   onCambiarGaleria = null,
@@ -50,8 +51,8 @@ function SelectorImagen({
   const idEntrada = useId();
 
   const vistaPrevia = useMemo(
-    () => (archivo ? URL.createObjectURL(archivo) : null),
-    [archivo],
+    () => (archivo && mostrarMiniatura ? URL.createObjectURL(archivo) : null),
+    [archivo, mostrarMiniatura],
   );
 
   useEffect(
@@ -71,7 +72,7 @@ function SelectorImagen({
     return () => urls.forEach((url) => URL.revokeObjectURL(url));
   }, [archivos, onCambiarGaleria]);
   const urlMostrar = vistaPrevia || imagenActual?.url || null;
-  const hayImagen = Boolean(urlMostrar);
+  const hayImagen = Boolean(archivo || imagenActual?.url);
 
   function manejarCambio(e) {
     if (onCambiarGaleria) {
@@ -127,7 +128,7 @@ function SelectorImagen({
         </div>
       )}
       <div className="admin-productos__imagen">
-        {!onCambiarGaleria && <div className="admin-productos__imagen-miniatura">
+        {!onCambiarGaleria && mostrarMiniatura && <div className="admin-productos__imagen-miniatura">
           {hayImagen ? (
             <img src={urlMostrar} alt={etiqueta} />
           ) : (

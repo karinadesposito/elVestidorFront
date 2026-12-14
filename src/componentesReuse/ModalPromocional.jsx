@@ -3,6 +3,11 @@ import "../estilosReuse/ModalPromocional.css";
 
 function ModalPromocional({
   imagen,
+  fuentesImagen = [],
+  srcSetImagen,
+  tamaniosImagen,
+  altImagen,
+  onErrorImagen,
   titulo,
   subtitulo,
   destacado,
@@ -23,7 +28,10 @@ function ModalPromocional({
           ×
         </button>
 
-        <img className="modal-promocional__imagen" src={imagen} alt={titulo} />
+        {imagen && <picture key={imagen} style={{ display: 'contents' }}>
+          {fuentesImagen.map(fuente => <source key={fuente.media} {...fuente} />)}
+          <img className="modal-promocional__imagen" srcSet={srcSetImagen} sizes={tamaniosImagen} src={imagen} alt={altImagen ?? titulo} onError={onErrorImagen} />
+        </picture>}
 
         <div className="modal-promocional__capa" />
 

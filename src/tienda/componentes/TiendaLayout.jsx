@@ -7,6 +7,7 @@ import PiePagina from './PiePagina'
 import CarritoLateral from './CarritoLateral'
 import ModalPromocional from '../../componentesReuse/ModalPromocional'
 import estatuaVansImg from '../../recursos/imagenes/estatua-vans.webp'
+import { useContenidoComercialTienda } from '../../servicios/contenidoComercialTienda'
 import { recuperarCarritoParaEditar } from '../../servicios/checkoutService'
 
 import {
@@ -20,6 +21,8 @@ function TiendaLayout() {
   const navigate = useNavigate()
   const ubicacion = useLocation()
   const [mostrarPromocionSale, setMostrarPromocionSale] = useState(false)
+  const obtenerImagenComercial = useContenidoComercialTienda(ubicacion.pathname === '/' || mostrarPromocionSale)
+  const imagenVans = obtenerImagenComercial('home-vans', estatuaVansImg, 'LLEGARON LAS VANS')
   const [carrito, setCarrito] = useState(null)
   const [carritoAbierto, setCarritoAbierto] = useState(false)
   const [cargandoCarrito, setCargandoCarrito] = useState(true)
@@ -282,6 +285,7 @@ function TiendaLayout() {
           eliminarProductoDelCarrito,
           cargandoCarrito,
           abrirPromocionSale,
+          obtenerImagenComercial,
         }}
       />
 
@@ -303,7 +307,12 @@ function TiendaLayout() {
 
       {mostrarPromocionSale && (
         <ModalPromocional
-          imagen={estatuaVansImg}
+          imagen={imagenVans.src}
+          fuentesImagen={imagenVans.fuentes}
+          srcSetImagen={imagenVans.srcSet}
+          tamaniosImagen={imagenVans.sizes}
+          altImagen={imagenVans.alt}
+          onErrorImagen={imagenVans.onError}
           titulo="LLEGARON LAS VANS"
           subtitulo="APURATE."
           destacado="10% OFF"

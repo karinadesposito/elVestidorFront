@@ -31,6 +31,12 @@
   isolation: isolate;
 }
 
+.portada__picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .portada__imagen {
   display: block;
   width: 100%;
@@ -41,16 +47,24 @@
   pointer-events: none;
 }
 
+/* Las capas usan el lienzo completo de la imagen, incluso cuando se recorta. */
+.portada__tarjeta,
+.portada__escenario::after {
+  inset: 50% auto auto 50%;
+  width: max(100%, calc(clamp(19rem, 78vw, 28rem) * 1855 / 848));
+  aspect-ratio: 1855 / 848;
+  translate: -50% -50%;
+}
+
 /* Corazón */
 
 .portada__escenario::after {
   content: "";
   position: absolute;
-  inset: 0;
   z-index: 3;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1855 848'%3E%3Cpath d='M350 235 C325 213 270 182 277 150 C283 121 319 118 342 153 C350 117 387 107 403 134 C426 169 381 212 350 235 Z' fill='%23D4145A' stroke='%23D4145A' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-position: center;
-  background-size: cover;
+  background-size: 100% 100%;
   background-repeat: no-repeat;
   transform-origin: 18.6% 21%;
   pointer-events: none;
@@ -76,40 +90,43 @@
 
 /* Capas animadas */
 
+/* Las ilustraciones son capas transparentes independientes del fondo. */
 .portada__tarjeta {
   position: absolute;
-  inset: 0;
   z-index: 2;
-  background-image: url("/imagenes/carrusel/summer2027_collage.webp");
-  background-size: 100% 100%;
-  background-position: center;
-  background-repeat: no-repeat;
   pointer-events: none;
   will-change: transform;
 }
 
+.portada__tarjeta::before {
+  content: "";
+  position: absolute;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
 .portada__tarjeta--hamburguesa {
-  clip-path: polygon(
-    44% 28%,
-    55% 24%,
-    59% 49%,
-    55% 58%,
-    44% 58%,
-    42% 42%
-  );
-  transform-origin: 50% 42%;
+  transform-origin: 50.64690% 43.39623%;
+}
+
+.portada__tarjeta--hamburguesa::before {
+  left: 43.50404%;
+  top: 24.17453%;
+  width: 14.28571%;
+  height: 38.44340%;
+  background-image: url("../recursos/imagenes/summer-2027-hamburguesa.webp");
 }
 
 .portada__tarjeta--helado {
-  clip-path: polygon(
-    65% 30%,
-    79% 25%,
-    85% 39%,
-    82% 66%,
-    68% 69%,
-    64% 52%
-  );
-  transform-origin: 75% 46%;
+  transform-origin: 72.02156% 50.00000%;
+}
+
+.portada__tarjeta--helado::before {
+  left: 67.00809%;
+  top: 33.49057%;
+  width: 10.02695%;
+  height: 33.01887%;
+  background-image: url("../recursos/imagenes/summer-2027-helado.webp");
 }
 
 .portada__layout--animada
@@ -219,8 +236,9 @@
     object-fit: contain;
   }
 
+  .portada__tarjeta,
   .portada__escenario::after {
-    background-size: contain;
+    width: 100%;
   }
 
   .portada__contenido {
@@ -257,4 +275,9 @@
     animation: none !important;
     transform: none !important;
   }
+}
+
+/* Las capas Summer 2027 solo corresponden a la imagen original. */
+.portada__escenario--comercial::after {
+  content: none;
 }
