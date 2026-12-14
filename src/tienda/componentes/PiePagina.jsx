@@ -5,7 +5,7 @@ import { comercio } from '../../datos/comercio'
 import logoMarca from '../../recursos/logos/logo-marca.svg'
 import logoSimbolo from '../../recursos/logos/logo-simbolo.svg'
 import logoJuarezdevs from '../../recursos/logos/logo.Juarezdevs.webp'
-import qrDataFiscal from '../../recursos/imagenes/qr-data-fiscal.jpg'
+import qrDataFiscal from '../../recursos/imagenes/qr-data-fiscal.webp'
 
 
 function PiePagina() {
@@ -54,7 +54,7 @@ function PiePagina() {
             rel="noreferrer"
             aria-label="JuarezDevs"
           >
-            <img src={logoJuarezdevs} alt="JuarezDevs" width={400} height={204} />
+            <img src={logoJuarezdevs} alt="JuarezDevs" width={240} height={122} />
           </a>
         </div>
 
@@ -68,8 +68,8 @@ function PiePagina() {
               className="pie-pagina__qr"
               src={qrDataFiscal}
               alt="Código QR de Data Fiscal de ARCA"
-              width={400}
-              height={400}
+              width={240}
+              height={240}
               loading="lazy"
             />
             <div>

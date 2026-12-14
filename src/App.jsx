@@ -25,6 +25,7 @@ const Productos = lazy(() => import('./admin/paginas/Productos'))
 const Stock = lazy(() => import('./admin/paginas/Stock'))
 const Promociones = lazy(() => import('./admin/paginas/Promociones'))
 const Envios = lazy(() => import('./admin/paginas/Envios'))
+const ContenidoComercial = lazy(() => import('./admin/paginas/ContenidoComercial'))
 
 function App() {
   return (
@@ -55,6 +56,7 @@ function App() {
           <Route path="stock" element={<Stock />} />
           <Route path="promociones" element={<Promociones />} />
           <Route path="envios" element={<Envios />} />
+          <Route path="contenido-comercial" element={<ContenidoComercial />} />
         </Route>
       </Route>
 

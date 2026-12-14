@@ -64,6 +64,10 @@
   object-fit: contain;
 }
 
+.bloque-editorial__slide--navidad .bloque-editorial__imagen--pendiente {
+  min-height: min(400px, 70vw);
+}
+
 /* Especial Online */
 
 .bloque-editorial__slide:not(.bloque-editorial__slide--navidad)

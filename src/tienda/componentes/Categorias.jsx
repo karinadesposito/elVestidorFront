@@ -9,7 +9,7 @@ import modeloMujerImg from "../../recursos/imagenes/modelo_mujer.webp";
 import accesoriosImg from "../../recursos/imagenes/accesorios.webp";
 import saleImg from "../../recursos/imagenes/sale.webp";
 import logoLevis from "../../recursos/logosMarcas/LogoLevis.png";
-import logoEquus from "../../recursos/logosMarcas/equusLogo.jpg";
+import logoEquus from "../../recursos/logosMarcas/equusLogo.webp";
 
 const categorias = [
   {
@@ -36,7 +36,7 @@ const categorias = [
 
 function Categorias() {
   const navigate = useNavigate();
-  const { abrirPromocionSale } = useOutletContext();
+  const { abrirPromocionSale, obtenerImagenComercial } = useOutletContext();
 
   return (
     <>
@@ -48,10 +48,16 @@ function Categorias() {
             <img src={logoEquus} alt="" aria-hidden="true" />
           </header>
           <div className="categorias__grilla">
-            {categorias.map((categoria) => (
+            {categorias.map((categoria) => {
+              const imagen = obtenerImagenComercial(`home-${categoria.nombre.toLowerCase()}`, categoria.imagen);
+              return (
               <Card
                 key={categoria.nombre}
-                imagen={categoria.imagen}
+                imagen={imagen.src}
+                fuentesImagen={imagen.fuentes}
+                srcSetImagen={imagen.srcSet}
+                tamaniosImagen={imagen.sizes}
+                onErrorImagen={imagen.onError}
                 nombre={categoria.nombre}
                 onClick={
                   categoria.nombre === "SALE"
@@ -59,7 +65,8 @@ function Categorias() {
                     : () => navigate(categoria.ruta)
                 }
               />
-            ))}
+              );
+            })}
           </div>
         </Contenedor>
       </section>

@@ -1,6 +1,5 @@
-
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate, useOutletContext } from "react-router-dom";
 
 import Contenedor from "../../componentesReuse/Contenedor";
 import Boton from "../../componentesReuse/Boton";
@@ -42,6 +41,7 @@ const tiempoSlide = 5000;
 
 function BloqueEditorial({ onAbrirClub }) {
   const navigate = useNavigate();
+  const { obtenerImagenComercial } = useOutletContext();
   const [slideActivo, setSlideActivo] = useState(0);
   const [altura, setAltura] = useState(null);
 
@@ -103,7 +103,12 @@ function BloqueEditorial({ onAbrirClub }) {
               transform: `translateX(-${slideActivo * 100}%)`,
             }}
           >
-            {slides.map((slide, indice) => (
+            {slides.map((slide, indice) => {
+              const imagen = obtenerImagenComercial(`home-${slide.id}`, slide.imagen, slide.descripcion,
+                slide.imagenMobile ? [{ media: '(max-width: 47.999rem)', srcSet: slide.imagenMobile }] : []);
+              const destino = slide.id === 'navidad' ? imagen.enlace : '';
+              const MarcoImagen = destino ? Link : 'div';
+              return (
               <article
                 ref={(elemento) => {
                   slidesRef.current[indice] = elemento;
@@ -117,17 +122,15 @@ function BloqueEditorial({ onAbrirClub }) {
                 aria-hidden={slideActivo !== indice}
                 inert={slideActivo !== indice}
               >
-                <div className="bloque-editorial__imagen">
-                  <picture>
-                    {slide.imagenMobile && (
-                      <source
-                        media="(max-width: 47.999rem)"
-                        srcSet={slide.imagenMobile}
-                      />
-                    )}
+                <MarcoImagen className={`bloque-editorial__imagen${imagen.src ? "" : " bloque-editorial__imagen--pendiente"}`} {...(destino ? { to: destino, style: { display: "block" }, "aria-label": imagen.alt || slide.titulo } : {})}>
+                  {imagen.src && <picture key={imagen.src}>
+                    {imagen.fuentes.map(fuente => <source key={fuente.media} {...fuente} />)}
                     <img
-                      src={slide.imagen}
-                      alt={slide.descripcion}
+                      srcSet={imagen.srcSet}
+                      sizes={imagen.sizes}
+                      src={imagen.src}
+                      alt={imagen.alt}
+                      onError={imagen.onError}
                       loading={indice === 0 ? "eager" : "lazy"}
                       onLoad={() => {
                         if (slideActivo === indice) {
@@ -142,8 +145,8 @@ function BloqueEditorial({ onAbrirClub }) {
                         }
                       }}
                     />
-                  </picture>
-                </div>
+                  </picture>}
+                </MarcoImagen>
 
                 {!slide.imagenCompleta && (
                   <div className="bloque-editorial__texto">
@@ -180,7 +183,8 @@ function BloqueEditorial({ onAbrirClub }) {
                   </div>
                 )}
               </article>
-            ))}
+              );
+            })}
           </div>
 
           <button

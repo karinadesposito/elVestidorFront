@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import Contenedor from "../../componentesReuse/Contenedor";
 import Boton from "../../componentesReuse/Boton";
 
-const IMAGEN = "/imagenes/carrusel/summer2027_collage.webp";
+import imagenMobile from "../../recursos/imagenes/summer-2027-mobile.webp";
+import imagenTablet from "../../recursos/imagenes/summer-2027-tablet.webp";
+import imagenDesktop from "../../recursos/imagenes/summer-2027-desktop.webp";
 
 function Portada() {
   const [pausado, setPausado] = useState(false);
@@ -26,12 +29,19 @@ function Portada() {
     };
   }, []);
 
-  const animar = !pausado && !movimientoReducido;
+  const { obtenerImagenComercial } = useOutletContext();
+  const imagen = obtenerImagenComercial('home-collage', imagenMobile,
+    'Collage editorial Summer 2027 con escenas de verano, ilustraciones de comida y stickers', [
+      { media: '(min-width: 64rem)', srcSet: imagenDesktop },
+      { media: '(min-width: 48rem)', srcSet: imagenTablet },
+    ]);
+  const mostrarCollage = Boolean(imagen.src) && !imagen.comercial
+  const animar = mostrarCollage && !pausado && !movimientoReducido;
 
   return (
     <section
       className="portada"
-      aria-label="Colección Summer 2027 de El Vestidor"
+      aria-label={imagen.comercial ? "Colección de temporada de El Vestidor" : "Colección Summer 2027 de El Vestidor"}
     >
       <Contenedor className="portada__contenedor">
         <div
@@ -40,14 +50,22 @@ function Portada() {
           }`}
         >
           <div className="portada__carrusel">
-            <div className="portada__escenario">
-              <img
-                className="portada__imagen"
-                src={IMAGEN}
-                alt="Collage editorial Summer 2027 con escenas de verano, ilustraciones de comida y stickers"
-                draggable="false"
-              />
+            <div className={`portada__escenario${mostrarCollage ? "" : " portada__escenario--comercial"}`}>
+              {imagen.src && <picture key={imagen.src} className="portada__picture">
+                {imagen.fuentes.map(fuente => <source key={fuente.media} {...fuente} />)}
+                <img
+                  className="portada__imagen"
+                  srcSet={imagen.srcSet}
+                  sizes={imagen.sizes}
+                  src={imagen.src}
+                  fetchPriority="high"
+                  alt={imagen.alt}
+                  onError={imagen.onError}
+                  draggable="false"
+                />
+              </picture>}
 
+              {mostrarCollage && <>
               <div
                 className="portada__tarjeta portada__tarjeta--hamburguesa"
                 aria-hidden="true"
@@ -57,6 +75,7 @@ function Portada() {
                 className="portada__tarjeta portada__tarjeta--helado"
                 aria-hidden="true"
               />
+              </>}
 
               <div className="portada__contenido">
                 <Boton
@@ -71,7 +90,7 @@ function Portada() {
                 </Boton>
               </div>
 
-              <button
+              {mostrarCollage && <button
                 type="button"
                 className="portada__pausa"
                 aria-label={
@@ -83,7 +102,7 @@ function Portada() {
                 onClick={() => setPausado((actual) => !actual)}
               >
                 {pausado ? "Reproducir" : "Pausar"}
-              </button>
+              </button>}
             </div>
           </div>
         </div>
