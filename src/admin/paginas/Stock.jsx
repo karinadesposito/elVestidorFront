@@ -138,13 +138,13 @@ function Stock() {
   const [busquedaIngreso, setBusquedaIngreso] = useState("");
   const [productoSeleccionado, setProductoSeleccionado] = useState(null);
   const [varianteDestacadaId, setVarianteDestacadaId] = useState(null);
-  const [cantidades, setCantidades] = useState({});
   const [detalles, setDetalles] = useState([]);
   const [barcodeNoEncontrado, setBarcodeNoEncontrado] = useState(false);
   // Comprobante ya cargado con el mismo proveedor y número: si está, el ingreso
   // se agrega a ese comprobante (mercadería de la misma factura en otra entrega).
   const [comprobanteExistente, setComprobanteExistente] = useState(null);
   const buscadorIngresoRef = useRef(null);
+  const temporizadorDestacadaRef = useRef(null);
   useEffect(() => {
     if (!mensajeExito) return;
     const temporizador = setTimeout(() => setMensajeExito(""), 4500);
@@ -243,7 +243,6 @@ function Stock() {
     setBusquedaIngreso("");
     setProductoSeleccionado(null);
     setVarianteDestacadaId(null);
-    setCantidades({});
     setDetalles([]);
     setBarcodeNoEncontrado(false);
     setComprobanteExistente(null);
@@ -257,7 +256,6 @@ function Stock() {
     setBusquedaIngreso("");
     setProductoSeleccionado(null);
     setVarianteDestacadaId(null);
-    setCantidades({});
     setDetalles([]);
     setBarcodeNoEncontrado(false);
   }
@@ -266,7 +264,6 @@ function Stock() {
     setVarianteDestacadaId(
       varianteId === null ? null : String(varianteId),
     );
-    setCantidades({});
     setBusquedaIngreso("");
     setBarcodeNoEncontrado(false);
     setError(null);
@@ -274,12 +271,18 @@ function Stock() {
   async function buscarPorBarcode() {
     const codigo = busquedaIngreso.trim();
     if (!codigo || buscandoBarcode) return;
+    const esIngreso = modalAbierto === "ingreso";
     const varianteLocal = stock.find(
       (item) => movimientoManual
         ? item.barcode === codigo
         : normalizarBusqueda(item.barcode) === normalizarBusqueda(codigo),
     );
     if (varianteLocal) {
+      // Código exacto en el ingreso: la variante se suma directo a la lista.
+      if (esIngreso) {
+        agregarVarianteAlIngreso(varianteLocal);
+        return;
+      }
       const producto = productos.find((grupo) =>
         grupo.variantes.some((item) => String(item.id) === String(varianteLocal.id)),
       );
@@ -287,6 +290,13 @@ function Stock() {
         seleccionarProducto(producto, varianteLocal.id);
         return;
       }
+    }
+    // Búsqueda por texto en el ingreso: los resultados ya están a la vista y
+    // la variante se elige con su botón "Agregar".
+    if (esIngreso && productosEncontrados.length > 0) {
+      setError(null);
+      setBarcodeNoEncontrado(false);
+      return;
     }
     if (productosEncontrados.length === 1) {
       seleccionarProducto(productosEncontrados[0]);
@@ -305,6 +315,17 @@ function Stock() {
       if (!variante) {
         setBarcodeNoEncontrado(true);
         setError(`No se encontraron productos ni variantes con el código ${codigo}.`);
+        return;
+      }
+      if (esIngreso) {
+        const varianteListado = stock.find(
+          (item) => String(item.id) === String(variante.id),
+        );
+        if (!varianteListado) {
+          setError("La variante existe, pero no está en el listado cargado. Actualizá la página.");
+          return;
+        }
+        agregarVarianteAlIngreso(varianteListado);
         return;
       }
       const producto = productos.find((grupo) =>
@@ -330,75 +351,39 @@ function Stock() {
     e.preventDefault();
     buscarPorBarcode();
   }
-  function manejarCantidad(varianteId, valor) {
-    setCantidades((anterior) => ({
-      ...anterior,
-      [String(varianteId)]: valor,
-    }));
-    setError(null);
-  }
-  function agregarVariantesSeleccionadas() {
-    if (!productoSeleccionado) return;
-    const seleccionadas = productoSeleccionado.variantes.filter(
-      (variante) =>
-        String(cantidades[String(variante.id)] ?? "").trim() !== "",
-    );
-    if (seleccionadas.length === 0) {
-      setError("Ingresá una cantidad en al menos una variante.");
+  // Suma una unidad de la variante a la lista del ingreso. Si ya estaba, acumula
+  // sobre la misma línea. La línea tocada pasa arriba y se resalta un momento.
+  function agregarVarianteAlIngreso(variante) {
+    if (!variante.barcode?.trim()) {
+      setError(`La variante ${variante.variante} no tiene SKU/barcode.`);
       return;
     }
-    for (const variante of seleccionadas) {
-      const cantidad = cantidades[String(variante.id)];
-      if (!cantidadValida(cantidad)) {
-        setError(
-          `La cantidad de ${variante.variante} debe ser un entero entre 1 y 9999.`,
-        );
-        return;
-      }
-      if (!variante.barcode) {
-        setError(
-          `La variante ${variante.variante} no tiene SKU/barcode.`,
-        );
-        return;
-      }
-      const existente = detalles.find(
-        (detalle) => String(detalle.id) === String(variante.id),
-      );
-      if (
-        existente &&
-        Number(existente.cantidad) + Number(cantidad) > 9999
-      ) {
-        setError(
-          `La cantidad acumulada de ${variante.variante} supera 9999.`,
-        );
-        return;
-      }
+    const existente = detalles.find(
+      (detalle) => String(detalle.id) === String(variante.id),
+    );
+    if (existente && (Number(existente.cantidad) || 0) + 1 > 9999) {
+      setError(`La cantidad acumulada de ${variante.variante} supera 9999.`);
+      return;
     }
     setDetalles((anteriores) => {
-      const nuevos = [...anteriores];
-      seleccionadas.forEach((variante) => {
-        const cantidad = Number(cantidades[String(variante.id)]);
-        const indice = nuevos.findIndex(
-          (detalle) => String(detalle.id) === String(variante.id),
-        );
-        if (indice >= 0) {
-          nuevos[indice] = {
-            ...nuevos[indice],
-            cantidad: Number(nuevos[indice].cantidad) + cantidad,
-          };
-        } else {
-          nuevos.push({
-            ...variante,
-            cantidad,
-          });
-        }
-      });
-      return nuevos;
+      const actual = anteriores.find(
+        (detalle) => String(detalle.id) === String(variante.id),
+      );
+      const cantidad = (actual ? Number(actual.cantidad) || 0 : 0) + 1;
+      return [
+        { ...(actual || variante), cantidad },
+        ...anteriores.filter(
+          (detalle) => String(detalle.id) !== String(variante.id),
+        ),
+      ];
     });
-    setCantidades({});
-    setProductoSeleccionado(null);
-    setVarianteDestacadaId(null);
+    setVarianteDestacadaId(String(variante.id));
+    clearTimeout(temporizadorDestacadaRef.current);
+    temporizadorDestacadaRef.current = setTimeout(() => {
+      setVarianteDestacadaId(null);
+    }, 2500);
     setBusquedaIngreso("");
+    setBarcodeNoEncontrado(false);
     setError(null);
     setTimeout(() => {
       buscadorIngresoRef.current?.focus();
@@ -572,7 +557,6 @@ function Stock() {
       setBusquedaIngreso("");
       setProductoSeleccionado(null);
       setVarianteDestacadaId(null);
-      setCantidades({});
       setDetalles([]);
       setMensajeExito(
         comprobanteExistente
@@ -716,28 +700,66 @@ function Stock() {
         )}
       {productosEncontrados.length > 0 && (
         <div className="estructura__tabla">
-          {productosEncontrados.map((producto) => (
-            <div
-              className="estructura__lista-item"
-              key={producto.clave}
-            >
-              <strong>{producto.nombre}</strong>
-              <span>
-                {producto.marca || "Sin marca"}
-                {" · "}
-                {producto.variantes.length} variantes
-              </span>
-              <Boton
-                variante="admin"
-                type="button"
-                onClick={() =>
-                  seleccionarProducto(producto)
-                }
+          {productosEncontrados.map((producto) =>
+            modalAbierto === "ingreso" ? (
+              <div
+                className="estructura__lista-item"
+                key={producto.clave}
               >
-                Ver variantes
-              </Boton>
-            </div>
-          ))}
+                <strong>{producto.nombre}</strong>
+                <span>
+                  {producto.marca || "Sin marca"}
+                  {producto.tipoProducto
+                    ? ` · ${producto.tipoProducto}`
+                    : ""}
+                </span>
+                {producto.variantes.map((variante) => (
+                  <div
+                    className="estructura__tabla-fila"
+                    key={variante.id}
+                  >
+                    <span>
+                      {variante.variante}
+                      {" · "}
+                      {variante.barcode || "Sin código"}
+                    </span>
+                    <span>Stock: {variante.stock}</span>
+                    <Boton
+                      variante="admin"
+                      type="button"
+                      disabled={!variante.barcode?.trim()}
+                      onClick={() =>
+                        agregarVarianteAlIngreso(variante)
+                      }
+                    >
+                      Agregar
+                    </Boton>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div
+                className="estructura__lista-item"
+                key={producto.clave}
+              >
+                <strong>{producto.nombre}</strong>
+                <span>
+                  {producto.marca || "Sin marca"}
+                  {" · "}
+                  {producto.variantes.length} variantes
+                </span>
+                <Boton
+                  variante="admin"
+                  type="button"
+                  onClick={() =>
+                    seleccionarProducto(producto)
+                  }
+                >
+                  Ver variantes
+                </Boton>
+              </div>
+            ),
+          )}
         </div>
       )}
     </div>
@@ -1007,192 +1029,7 @@ function Stock() {
               </p>
             )}
             <section className="estructura__panel">
-              <h3>1. Seleccionar mercadería</h3>
-              {buscadorStock}
-              {productoSeleccionado && (
-                <div className="estructura__tarjeta">
-                  <h3>{productoSeleccionado.nombre}</h3>
-                  <p>
-                    {productoSeleccionado.marca}
-                    {productoSeleccionado.tipoProducto
-                      ? ` · ${productoSeleccionado.tipoProducto}`
-                      : ""}
-                  </p>
-                  <div className="estructura__tabla">
-                    <div className="estructura__lista-item">
-                      <strong>Variantes del producto</strong>
-                      <span>
-                        Ingresá cantidades solamente en los
-                        talles recibidos.
-                      </span>
-                    </div>
-                    {productoSeleccionado.variantes.map(
-                      (variante) => {
-                        const destacada =
-                          varianteDestacadaId !== null &&
-                          String(variante.id) === varianteDestacadaId;
-                        return (
-                          <div
-                            className="estructura__lista-item"
-                            key={variante.id}
-                            style={
-                              destacada
-                                ? {
-                                    outline: "2px solid currentColor",
-                                    outlineOffset: "-2px",
-                                    borderRadius: "6px",
-                                  }
-                                : undefined
-                            }
-                          >
-                            <strong>
-                              {variante.variante}
-                              {destacada ? " · Código encontrado" : ""}
-                            </strong>
-                            <span>
-                              SKU / Barcode:{" "}
-                              {variante.barcode || "Sin código"}
-                            </span>
-                            <span>
-                              Stock actual: {variante.stock}
-                            </span>
-                            <div className="estructura__campo">
-                              <label
-                                htmlFor={`ingreso-cantidad-${variante.id}`}
-                              >
-                                Cantidad recibida
-                              </label>
-                              <input
-                                id={`ingreso-cantidad-${variante.id}`}
-                                type="number"
-                                min="1"
-                                max="9999"
-                                step="1"
-                                placeholder="0"
-                                value={
-                                  cantidades[String(variante.id)] ?? ""
-                                }
-                                onChange={(e) =>
-                                  manejarCantidad(
-                                    variante.id,
-                                    e.target.value,
-                                  )
-                                }
-                                disabled={!variante.barcode}
-                              />
-                            </div>
-                          </div>
-                        );
-                      },
-                    )}
-                  </div>
-                  <div className="estructura__panel-acciones">
-                    <Boton
-                      variante="admin"
-                      type="button"
-                      onClick={agregarVariantesSeleccionadas}
-                    >
-                      Agregar variantes seleccionadas
-                    </Boton>
-                    <Boton
-                      variante="admin"
-                      type="button"
-                      onClick={() => {
-                        setProductoSeleccionado(null);
-                        setVarianteDestacadaId(null);
-                        setCantidades({});
-                        setError(null);
-                      }}
-                    >
-                      Cancelar selección
-                    </Boton>
-                  </div>
-                </div>
-              )}
-            </section>
-            <section className="estructura__panel">
-              <h3>Mercadería preparada</h3>
-              {detalles.length === 0 ? (
-                <p>
-                  Todavía no agregaste variantes al ingreso.
-                </p>
-              ) : (
-                <>
-                  <div className="estructura__tabla">
-                    {detalles.map((detalle) => {
-                      const cantidad = Number(detalle.cantidad);
-                      const valida = cantidadValida(
-                        detalle.cantidad,
-                      );
-                      return (
-                        <article
-                          className="estructura__lista-item"
-                          key={detalle.id}
-                        >
-                          <strong>{detalle.producto}</strong>
-                          <span>{detalle.variante}</span>
-                          <span>
-                            Barcode: {detalle.barcode}
-                          </span>
-                          <span>
-                            Stock actual: {detalle.stock}
-                          </span>
-                          <div className="estructura__campo">
-                            <label
-                              htmlFor={`detalle-cantidad-${detalle.id}`}
-                            >
-                              Cantidad a ingresar
-                            </label>
-                            <input
-                              id={`detalle-cantidad-${detalle.id}`}
-                              type="number"
-                              min="1"
-                              max="9999"
-                              step="1"
-                              required
-                              value={detalle.cantidad}
-                              onChange={(e) =>
-                                modificarCantidadDetalle(
-                                  detalle.id,
-                                  e.target.value,
-                                )
-                              }
-                            />
-                          </div>
-                          <span>
-                            Stock resultante:{" "}
-                            {valida
-                              ? detalle.stock + cantidad
-                              : "—"}
-                          </span>
-                          <div className="estructura__panel-acciones">
-                            <Boton
-                              variante="admin"
-                              type="button"
-                              onClick={() =>
-                                quitarDetalle(detalle.id)
-                              }
-                            >
-                              Quitar
-                            </Boton>
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                  <div className="estructura__tarjeta">
-                    <strong>
-                      {detalles.length} variantes
-                    </strong>
-                    <span>
-                      Total: {totalUnidades} unidades
-                    </span>
-                  </div>
-                </>
-              )}
-            </section>
-            <section className="estructura__panel">
-              <h3>2. Datos del ingreso</h3>
+              <h3>1. Datos del ingreso</h3>
               <div className="estructura__campo">
                 <label htmlFor="stock-proveedor">
                   Proveedor
@@ -1212,26 +1049,30 @@ function Stock() {
                   <p>Cargando proveedores...</p>
                 )}
                 {mostrarSugerenciasProveedor &&
-                  proveedoresSugeridos.map((proveedor) => (
-                    <div
-                      className="estructura__lista-item"
-                      key={proveedor.id}
-                    >
-                      <button
-                        className="estructura__tabla-boton"
-                        type="button"
-                        onMouseDown={(e) =>
-                          e.preventDefault()
-                        }
-                        onClick={() =>
-                          seleccionarProveedor(proveedor)
-                        }
-                      >
-                        {proveedor.nombre}
-                      </button>
-                      <span>CUIT: {proveedor.cuit}</span>
+                  proveedoresSugeridos.length > 0 && (
+                    <div className="estructura__tabla">
+                      {proveedoresSugeridos.map((proveedor) => (
+                        <div
+                          className="estructura__lista-item"
+                          key={proveedor.id}
+                        >
+                          <button
+                            className="estructura__tabla-boton"
+                            type="button"
+                            onMouseDown={(e) =>
+                              e.preventDefault()
+                            }
+                            onClick={() =>
+                              seleccionarProveedor(proveedor)
+                            }
+                          >
+                            {proveedor.nombre}
+                          </button>
+                          <span>CUIT: {proveedor.cuit}</span>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  )}
                 <div className="estructura__panel-acciones">
                   <Boton
                     variante="admin"
@@ -1242,21 +1083,6 @@ function Stock() {
                   </Boton>
                 </div>
               </div>
-              {proveedorSeleccionado && (
-                <div className="estructura__tarjeta fondo-verde">
-                  <strong>
-                    {proveedorSeleccionado.nombre}
-                  </strong>
-                  <span>
-                    CUIT: {proveedorSeleccionado.cuit}
-                  </span>
-                  <span>
-                    Teléfono:{" "}
-                    {proveedorSeleccionado.telefono ||
-                      "No informado"}
-                  </span>
-                </div>
-              )}
               <div className="estructura__campo">
                 <label htmlFor="stock-comprobante">
                   Factura / comprobante
@@ -1287,6 +1113,37 @@ function Stock() {
                   disabled={Boolean(comprobanteExistente)}
                 />
               </div>
+              <div className="estructura__campo">
+                <label htmlFor="stock-observaciones">
+                  Observaciones
+                </label>
+                <textarea
+                  id="stock-observaciones"
+                  name="observaciones"
+                  rows="1"
+                  value={formIngreso.observaciones}
+                  onChange={manejarCampoIngreso}
+                  maxLength="100"
+                />
+                <span>
+                  {formIngreso.observaciones.length}/100
+                </span>
+              </div>
+              {proveedorSeleccionado && (
+                <div className="estructura__tarjeta fondo-verde">
+                  <strong>
+                    {proveedorSeleccionado.nombre}
+                  </strong>
+                  <span>
+                    CUIT: {proveedorSeleccionado.cuit}
+                  </span>
+                  <span>
+                    Teléfono:{" "}
+                    {proveedorSeleccionado.telefono ||
+                      "No informado"}
+                  </span>
+                </div>
+              )}
               {comprobanteExistente && (
                 <div className="estructura__tarjeta fondo-amarillo" role="status">
                   <strong>Este comprobante ya fue cargado</strong>
@@ -1301,21 +1158,132 @@ function Stock() {
                   </span>
                 </div>
               )}
-              <div className="estructura__campo">
-                <label htmlFor="stock-observaciones">
-                  Observaciones
-                </label>
-                <textarea
-                  id="stock-observaciones"
-                  name="observaciones"
-                  value={formIngreso.observaciones}
-                  onChange={manejarCampoIngreso}
-                  maxLength="100"
-                />
-                <span>
-                  {formIngreso.observaciones.length}/100
-                </span>
+            </section>
+            <section className="estructura__panel">
+              <h3>2. Mercadería de esta factura</h3>
+              {buscadorStock}
+              <div
+                className="estructura__tabla"
+                id="lineas-ingreso-stock"
+              >
+                {detalles.length === 0 && (
+                  <p role="status">
+                    Escaneá un código o buscá un producto para empezar la
+                    lista de esta factura.
+                  </p>
+                )}
+                {detalles.length > 0 && (
+                  <div className="estructura__tabla-cabecera">
+                    <span>Producto</span>
+                    <span>Variante</span>
+                    <span>Barcode</span>
+                    <span>Stock</span>
+                    <span>Ingresa</span>
+                    <span>Queda</span>
+                    <span aria-hidden="true"></span>
+                  </div>
+                )}
+                {detalles.map((detalle) => {
+                  const cantidad = Number(detalle.cantidad);
+                  const valida = cantidadValida(
+                    detalle.cantidad,
+                  );
+                  const destacada =
+                    varianteDestacadaId !== null &&
+                    String(detalle.id) === varianteDestacadaId;
+                  return (
+                    <article
+                      className={`estructura__tabla-fila${
+                        destacada ? " fondo-verde" : ""
+                      }`}
+                      key={detalle.id}
+                    >
+                      <div className="estructura__tabla-dato">
+                        <span className="estructura__tabla-etiqueta">
+                          Producto
+                        </span>
+                        <strong>{detalle.producto}</strong>
+                      </div>
+                      <div className="estructura__tabla-dato">
+                        <span className="estructura__tabla-etiqueta">
+                          Variante
+                        </span>
+                        <span>{detalle.variante}</span>
+                      </div>
+                      <div className="estructura__tabla-dato">
+                        <span className="estructura__tabla-etiqueta">
+                          Barcode
+                        </span>
+                        <span>{detalle.barcode}</span>
+                      </div>
+                      <div className="estructura__tabla-dato">
+                        <span className="estructura__tabla-etiqueta">
+                          Stock
+                        </span>
+                        <span>{detalle.stock}</span>
+                      </div>
+                      <div className="estructura__tabla-dato estructura__campo">
+                        <label
+                          className="estructura__tabla-etiqueta"
+                          htmlFor={`detalle-cantidad-${detalle.id}`}
+                        >
+                          Ingresa
+                        </label>
+                        <input
+                          id={`detalle-cantidad-${detalle.id}`}
+                          aria-label={`Cantidad a ingresar de ${detalle.producto} ${detalle.variante}`}
+                          type="number"
+                          min="1"
+                          max="9999"
+                          step="1"
+                          required
+                          value={detalle.cantidad}
+                          onChange={(e) =>
+                            modificarCantidadDetalle(
+                              detalle.id,
+                              e.target.value,
+                            )
+                          }
+                        />
+                      </div>
+                      <div className="estructura__tabla-dato">
+                        <span className="estructura__tabla-etiqueta">
+                          Queda
+                        </span>
+                        <strong>
+                          {valida
+                            ? detalle.stock + cantidad
+                            : "—"}
+                        </strong>
+                      </div>
+                      <div className="estructura__panel-acciones">
+                        <Boton
+                          variante="admin"
+                          type="button"
+                          onClick={() =>
+                            quitarDetalle(detalle.id)
+                          }
+                        >
+                          Quitar
+                        </Boton>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
+              {detalles.length > 0 && (
+                <div className="estructura__tarjeta">
+                  <strong>
+                    {detalles.length}{" "}
+                    {detalles.length === 1
+                      ? "variante"
+                      : "variantes"}
+                  </strong>
+                  <span>
+                    Total: {totalUnidades} unidades
+                  </span>
+                </div>
+              )}
             </section>
             {guardando && (
               <p>Guardando ingreso...</p>

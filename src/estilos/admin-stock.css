@@ -78,104 +78,178 @@
   background: transparent;
 }
 
-/* Variantes y mercadería preparada */
+/* Datos del ingreso: franja de campos */
 
-#formulario-ingreso-stock :is(
-  .estructura__tarjeta > .estructura__tabla,
-  .estructura__panel:nth-of-type(2) > .estructura__tabla
-) > .estructura__lista-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 6rem;
-  align-items: center;
-  gap: var(--espacio-1) var(--espacio-2);
-  min-width: 0;
+#formulario-ingreso-stock > .estructura__panel:nth-of-type(1) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#formulario-ingreso-stock
+  > .estructura__panel:nth-of-type(1)
+  > :is(h3, .estructura__tarjeta) {
+  grid-column: 1 / -1;
+}
+
+#formulario-ingreso-stock .estructura__campo textarea {
+  min-height: 2.25rem;
+}
+
+/* Proveedor: botón al lado del campo y sugerencias flotantes */
+
+#formulario-ingreso-stock .estructura__campo:has(> #stock-proveedor) {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  column-gap: var(--espacio-2);
+}
+
+#formulario-ingreso-stock
+  .estructura__campo:has(> #stock-proveedor)
+  > label {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+#formulario-ingreso-stock
+  .estructura__campo:has(> #stock-proveedor)
+  > #stock-proveedor {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+#formulario-ingreso-stock
+  .estructura__campo:has(> #stock-proveedor)
+  > .estructura__panel-acciones {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+#formulario-ingreso-stock
+  .estructura__campo:has(> #stock-proveedor)
+  > p {
+  grid-column: 1 / -1;
+  grid-row: 3;
+}
+
+#formulario-ingreso-stock
+  .estructura__campo:has(> #stock-proveedor)
+  > .estructura__tabla {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: var(--z-overlay);
+  width: 100%;
+  max-height: 12rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   box-sizing: border-box;
-  padding: var(--espacio-2);
+  padding: var(--espacio-1) var(--espacio-2);
+  border: thin solid var(--color-borde-suave);
+  border-radius: var(--radio-md);
+  background: var(--color-fondo-alternativo);
+  box-shadow: var(--sombra-suave);
+}
+
+/* Buscador: compacto, con resultados flotantes */
+
+#formulario-ingreso-stock .estructura__campo:has(#stock-buscar-producto) {
+  position: relative;
+  grid-template-columns: minmax(0, 28rem) auto;
+  justify-content: start;
+  align-items: end;
+  column-gap: var(--espacio-2);
+}
+
+#formulario-ingreso-stock
+  .estructura__campo:has(#stock-buscar-producto)
+  > :is(label, p, .estructura__panel-acciones + .estructura__panel-acciones) {
+  grid-column: 1 / -1;
+}
+
+#formulario-ingreso-stock
+  .estructura__campo:has(#stock-buscar-producto)
+  > .estructura__tabla {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: var(--z-overlay);
+  width: min(100%, 36rem);
+  max-height: 16rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  padding: var(--espacio-1) var(--espacio-2);
+  border: thin solid var(--color-borde-suave);
+  border-radius: var(--radio-md);
+  background: var(--color-fondo-alternativo);
+  box-shadow: var(--sombra-suave);
+}
+
+#formulario-ingreso-stock
+  .estructura__campo:has(#stock-buscar-producto)
+  .estructura__tabla-fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--espacio-2);
+  min-width: 0;
+  padding: var(--espacio-1);
+}
+
+/* Mercadería de la factura */
+
+#lineas-ingreso-stock {
+  --estructura-tabla-columnas:
+    minmax(0, 1.4fr)
+    minmax(0, 1.1fr)
+    minmax(0, 1fr)
+    minmax(2.5rem, 0.4fr)
+    minmax(4.5rem, 0.6fr)
+    minmax(2.5rem, 0.4fr)
+    5rem;
+
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+#lineas-ingreso-stock .estructura__tabla-fila {
   border-bottom: thin solid var(--color-borde-suave);
 }
 
-#formulario-ingreso-stock :is(
-  .estructura__tarjeta > .estructura__tabla,
-  .estructura__panel:nth-of-type(2) > .estructura__tabla
-) > .estructura__lista-item > :is(strong, span) {
-  grid-column: 1;
-  min-width: 0;
-  margin: 0;
+#lineas-ingreso-stock .estructura__tabla-dato {
   overflow-wrap: anywhere;
-  font-size: var(--estructura-texto-sm);
-  line-height: 1.35;
 }
 
-#formulario-ingreso-stock :is(
-  .estructura__tarjeta > .estructura__tabla,
-  .estructura__panel:nth-of-type(2) > .estructura__tabla
-) > .estructura__lista-item > .estructura__campo {
-  grid-column: 2;
-  grid-row: 1 / span 3;
-  min-width: 0;
-  margin: 0;
-}
-
-#formulario-ingreso-stock :is(
-  .estructura__tarjeta > .estructura__tabla,
-  .estructura__panel:nth-of-type(2) > .estructura__tabla
-) > .estructura__lista-item > .estructura__campo label {
-  margin: 0;
-  font-size: var(--estructura-texto-xs);
-  line-height: 1.35;
-}
-
-#formulario-ingreso-stock :is(
-  .estructura__tarjeta > .estructura__tabla,
-  .estructura__panel:nth-of-type(2) > .estructura__tabla
-) > .estructura__lista-item > .estructura__campo input {
-  padding: var(--espacio-2);
+#lineas-ingreso-stock .estructura__campo input {
   text-align: center;
-  font-size: var(--estructura-texto-md);
 }
 
-#formulario-ingreso-stock
-  .estructura__tarjeta
-  > .estructura__tabla
-  > .estructura__lista-item:first-child {
-  display: block;
-}
-
-#formulario-ingreso-stock
-  .estructura__tarjeta
-  > .estructura__tabla
-  > .estructura__lista-item[style*="outline"] {
-  outline: none !important;
-  margin-block: var(--espacio-1);
-  border-inline-start: 0.2rem solid var(--color-texto-secundario);
-  border-radius: var(--radio-sm);
-  background: var(--color-fondo-suave);
-}
-
-#formulario-ingreso-stock
-  > .estructura__panel:nth-of-type(2)
-  .estructura__lista-item
+#lineas-ingreso-stock
+  .estructura__tabla-fila
   > .estructura__panel-acciones {
   grid-column: 1 / -1;
 }
 
-/* Acciones fuera del listado desplazable */
+/* Total siempre a la vista */
 
 #formulario-ingreso-stock
-  > .estructura__panel:first-of-type
+  > .estructura__panel:nth-of-type(2)
   > .estructura__tarjeta {
-  display: grid;
-  align-content: start;
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-base);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   gap: var(--espacio-2);
-  min-width: 0;
+  border: thin solid var(--color-borde-suave);
 }
 
 #formulario-ingreso-stock
-  > .estructura__panel:first-of-type
+  > .estructura__panel:nth-of-type(2)
   > .estructura__tarjeta
-  > .estructura__panel-acciones {
-  padding-top: var(--espacio-2);
-  border-top: thin solid var(--color-borde-suave);
+  span {
+  margin-bottom: 0;
 }
 
 /* Tablet */
@@ -233,6 +307,51 @@
 
     font-size: var(--estructura-texto-sm);
   }
+
+  #formulario-ingreso-stock > .estructura__panel:nth-of-type(1) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  #lineas-ingreso-stock {
+    max-height: 18rem;
+    max-height: max(9rem, calc(100dvh - 30rem));
+    overflow-y: auto;
+  }
+
+  #lineas-ingreso-stock .estructura__tabla-cabecera,
+  #lineas-ingreso-stock .estructura__tabla-fila {
+    display: grid;
+    grid-template-columns: var(--estructura-tabla-columnas);
+    align-items: center;
+    column-gap: var(--espacio-2);
+    min-width: 0;
+  }
+
+  #lineas-ingreso-stock .estructura__tabla-cabecera {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-base);
+    padding: var(--espacio-1) var(--espacio-2);
+    border-bottom: thin solid var(--color-borde-suave);
+    background: var(--color-fondo-principal);
+    color: var(--color-texto-secundario);
+    font-size: var(--estructura-texto-xs);
+    font-weight: var(--peso-semibold);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  #lineas-ingreso-stock .estructura__tabla-etiqueta {
+    display: none;
+  }
+
+  #lineas-ingreso-stock
+    .estructura__tabla-fila
+    > .estructura__panel-acciones {
+    grid-column: auto;
+    justify-content: flex-end;
+  }
 }
 
 /* Escritorio */
@@ -252,137 +371,11 @@
     width: auto;
   }
 
-  #formulario-ingreso-stock {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    align-items: start;
-  }
-
-  #formulario-ingreso-stock > p {
-    grid-column: 1 / -1;
-  }
-
   #formulario-ingreso-stock > .estructura__panel:nth-of-type(1) {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-  }
-
-  #formulario-ingreso-stock > .estructura__panel:nth-of-type(2) {
-    grid-column: 2;
-    grid-row: 2;
-  }
-
-  #formulario-ingreso-stock > .estructura__panel:nth-of-type(3) {
-    grid-column: 2;
-    grid-row: 1;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  #formulario-ingreso-stock
-    > .estructura__panel:nth-of-type(3)
-    > * {
-    grid-column: 1 / -1;
-    min-width: 0;
-  }
-
-  #formulario-ingreso-stock
-    .estructura__campo:has(> #stock-comprobante) {
-    grid-column: 1;
-  }
-
-  #formulario-ingreso-stock
-    .estructura__campo:has(> #stock-fecha) {
-    grid-column: 2;
-  }
-
-  #formulario-ingreso-stock :is(
-    .estructura__tarjeta > .estructura__tabla,
-    .estructura__panel:nth-of-type(2) > .estructura__tabla,
-    .estructura__campo > .estructura__tabla
-  ) {
-    max-height: 13rem;
-    max-height: min(13rem, 28dvh);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-gutter: stable;
-    padding-inline: var(--espacio-1);
-  }
-
-  /* Preparadas: información, cantidad y acción en la misma fila. */
-
-  #formulario-ingreso-stock
-    > .estructura__panel:nth-of-type(2)
-    > .estructura__tabla
-    > .estructura__lista-item {
     grid-template-columns:
+      minmax(0, 1.6fr)
       minmax(0, 1fr)
-      minmax(0, 1fr)
-      4.5rem
-      max-content;
-    align-items: center;
-    column-gap: var(--espacio-2);
-  }
-
-  #formulario-ingreso-stock
-    > .estructura__panel:nth-of-type(2)
-    > .estructura__tabla
-    > .estructura__lista-item
-    > strong {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  #formulario-ingreso-stock
-    > .estructura__panel:nth-of-type(2)
-    > .estructura__tabla
-    > .estructura__lista-item
-    > span:nth-of-type(1) {
-    grid-column: 2;
-    grid-row: 1;
-  }
-
-  #formulario-ingreso-stock
-    > .estructura__panel:nth-of-type(2)
-    > .estructura__tabla
-    > .estructura__lista-item
-    > span:nth-of-type(2) {
-    grid-column: 1 / 3;
-    grid-row: 2;
-  }
-
-  #formulario-ingreso-stock
-    > .estructura__panel:nth-of-type(2)
-    > .estructura__tabla
-    > .estructura__lista-item
-    > span:nth-of-type(3) {
-    grid-column: 1;
-    grid-row: 3;
-  }
-
-  #formulario-ingreso-stock
-    > .estructura__panel:nth-of-type(2)
-    > .estructura__tabla
-    > .estructura__lista-item
-    > span:nth-of-type(4) {
-    grid-column: 2;
-    grid-row: 3;
-  }
-
-  #formulario-ingreso-stock
-    > .estructura__panel:nth-of-type(2)
-    > .estructura__tabla
-    > .estructura__lista-item
-    > .estructura__campo {
-    grid-column: 3;
-    grid-row: 1 / 4;
-  }
-
-  #formulario-ingreso-stock
-    > .estructura__panel:nth-of-type(2)
-    > .estructura__tabla
-    > .estructura__lista-item
-    > .estructura__panel-acciones {
-    grid-column: 4;
-    grid-row: 1 / 4;
-    align-self: center;
+      minmax(0, 0.8fr)
+      minmax(0, 1.4fr);
   }
 }
