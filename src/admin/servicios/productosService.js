@@ -326,41 +326,9 @@ const AGREGAR_GRUPO_AL_PRODUCTO = gql`
   }
 `;
 
-const CREAR_VARIANTE = gql`
-  mutation CrearVariante($input: CreateProductVariantInput!) {
-    crearVariante(input: $input) {
-      id
-      name
-      sku
-      enabled
-      customFields { enTemporada }
-      price
-      stockOnHand
-      featuredAsset {
-        id
-        preview
-      }
-      options {
-        id
-        name
-        code
-        group {
-          id
-          name
-          code
-        }
-      }
-      facetValues {
-        id
-        name
-        code
-        facet {
-          id
-          name
-          code
-        }
-      }
-    }
+const CREAR_VARIANTES = gql`
+  mutation CrearVariantesPorTalle($input: [CreateProductVariantInput!]!) {
+    crearVariantesPorTalle(input: $input) { id sku }
   }
 `;
 
@@ -1316,124 +1284,86 @@ export async function eliminarProducto(productId) {
   return respuesta;
 }
 
-export async function crearVariante({
+export async function crearVariantesPorTalle({
   productId,
   color,
-  talle,
-  sku,
+  filas,
   precio,
   activo,
   enTemporada = false,
-  imagenArchivo,
   imagenesActuales = [],
   imagenesArchivos = [],
 }) {
-  if (!productId) {
-    throw new Error("Debés seleccionar un producto.");
+  if (!productId || !color || !filas.length) {
+    throw new Error("Elegí un producto, un color y al menos un talle.");
   }
-  const nombreColor = String(color || "").trim();
-  if (!nombreColor) {
-    throw new Error("Debés indicar un color.");
+  const producto = await obtenerProductoPorId(productId);
+  if (!producto) throw new Error("El producto no está disponible.");
+  const grupos = obtenerGruposSemanticos(producto);
+  validarGrupoPropioProducto(grupos.color, TIPOS_GRUPO.color);
+  validarGrupoPropioProducto(grupos.talle, TIPOS_GRUPO.talle);
+  if (filas.some(({ talle }) => !talle) &&
+      (grupos.talle || filas.length > 1 || producto.variants?.some(({ options }) => obtenerOpcionTalle(options || [])))) {
+    throw new Error("Este producto utiliza talles. Elegí un talle por variante.");
   }
-  const nombreTalle = String(talle || "").trim();
-  const codigoSku = String(sku || "").trim();
-  if (!codigoSku) {
-    throw new Error("El barcode o SKU es obligatorio.");
-  }
+  const hermanas = (producto.variants || []).filter(({ options }) =>
+    normalizarTexto(obtenerOpcionColor(options || [])) === normalizarTexto(color));
+  const tallesOcupados = new Set(hermanas.map(({ options }) =>
+    normalizarTexto(obtenerOpcionTalle(options || []))));
+  const ocupada = filas.find(({ talle }) => tallesOcupados.has(normalizarTexto(talle)));
+  if (ocupada) throw new Error(`Ya existe la variante ${color} / ${ocupada.talle || "Sin talle"}.`);
+
   const facetas = await obtenerFacetas();
   const colorFacetValueId = await obtenerOCrearValorFaceta({
-    configuracionFaceta: FACETAS.color,
-    valor: nombreColor,
-    facetas,
+    configuracionFaceta: FACETAS.color, valor: color, facetas,
   });
-  const producto = await obtenerProductoPorId(productId);
-  const gruposActuales = obtenerGruposSemanticos(producto);
-  validarGrupoPropioProducto(gruposActuales.color, TIPOS_GRUPO.color);
-  validarGrupoPropioProducto(gruposActuales.talle, TIPOS_GRUPO.talle);
-  if (gruposActuales.talle && !nombreTalle) {
-    throw new Error(
-      "Este producto utiliza talle. Debés indicar un talle para la variante.",
-    );
-  }
-  if (
-    !gruposActuales.talle &&
-    !nombreTalle &&
-    (producto.variants || []).some((variante) =>
-      obtenerOpcionTalle(variante.options || []),
-    )
-  ) {
-    throw new Error(
-      "Las variantes existentes del producto utilizan talle. Revisá la estructura del producto.",
-    );
-  }
   const grupoColor = await obtenerOCrearGrupoProducto({
-    producto,
-    tipoGrupo: TIPOS_GRUPO.color,
-    grupoExistente: gruposActuales.color,
+    producto, tipoGrupo: TIPOS_GRUPO.color, grupoExistente: grupos.color,
   });
-  const opcionColor = await obtenerOCrearOpcionGrupo({
-    grupo: grupoColor,
-    nombre: nombreColor,
-  });
-  const optionIds = [opcionColor.id];
-  let opcionTalle = null;
-  if (nombreTalle) {
-    const grupoTalle = await obtenerOCrearGrupoProducto({
-      producto,
-      tipoGrupo: TIPOS_GRUPO.talle,
-      grupoExistente: gruposActuales.talle,
-    });
-    opcionTalle = await obtenerOCrearOpcionGrupo({
-      grupo: grupoTalle,
-      nombre: nombreTalle,
-    });
-    optionIds.push(opcionTalle.id);
+  const opcionColor = await obtenerOCrearOpcionGrupo({ grupo: grupoColor, nombre: color });
+  const grupoTalle = filas.some(({ talle }) => talle)
+    ? await obtenerOCrearGrupoProducto({
+      producto, tipoGrupo: TIPOS_GRUPO.talle, grupoExistente: grupos.talle,
+    })
+    : null;
+  const opciones = [];
+  for (const { talle } of filas) {
+    opciones.push(talle ? await obtenerOCrearOpcionGrupo({ grupo: grupoTalle, nombre: talle }) : null);
   }
-  const nombreVariante = [opcionColor.name, opcionTalle?.name]
-    .filter(Boolean)
-    .join(" / ");
-  const hermanas = (producto.variants || []).filter((v) =>
-    normalizarTexto(obtenerOpcionColor(v.options || [])) === normalizarTexto(nombreColor));
-  const galeriaHermanas = hermanas[0]?.assets || [];
   const imagen = await resolverGaleria({
-    imagenesActuales: imagenesActuales.length || imagenesArchivos.length ? imagenesActuales : galeriaHermanas,
-    archivos: imagenesArchivos.length ? imagenesArchivos : imagenArchivo ? [imagenArchivo] : [],
+    imagenesActuales: imagenesActuales.length || imagenesArchivos.length
+      ? imagenesActuales : hermanas[0]?.assets || [],
+    archivos: imagenesArchivos,
   });
-  const { data } = await client.mutate({
-    mutation: CREAR_VARIANTE,
-    variables: {
-      input: {
-        productId,
-        enabled: Boolean(activo),
-        sku: codigoSku,
-        customFields: { enTemporada: Boolean(enTemporada) },
-        // Sin precio (usuario sin permiso de precios) no se envía el campo.
-        ...(precio != null ? { price: pesosACentavos(precio) } : {}),
-        optionIds,
-        facetValueIds: colorFacetValueId ? [colorFacetValueId] : [],
-        ...(imagen
-          ? {
-              featuredAssetId: imagen.featuredAssetId,
-              assetIds: imagen.assetIds,
-            }
-          : {}),
-        translations: [
-          {
-            languageCode: IDIOMA,
-            name: nombreVariante,
-          },
-        ],
-      },
-    },
-  });
-  const varianteCreada = data.crearVariante;
-  if (!varianteCreada) {
-    throw new Error("Vendure no pudo crear la variante.");
+  const input = filas.map(({ sku }, indice) => ({
+    productId,
+    enabled: Boolean(activo),
+    sku,
+    customFields: { enTemporada: Boolean(enTemporada) },
+    ...(precio != null ? { price: pesosACentavos(precio) } : {}),
+    optionIds: [opcionColor.id, opciones[indice]?.id].filter(Boolean),
+    facetValueIds: colorFacetValueId ? [colorFacetValueId] : [],
+    ...imagen,
+    translations: [{
+      languageCode: IDIOMA,
+      name: [opcionColor.name, opciones[indice]?.name].filter(Boolean).join(" / "),
+    }],
+  }));
+  const { data } = await client.mutate({ mutation: CREAR_VARIANTES, variables: { input } });
+  if (data?.crearVariantesPorTalle?.length !== filas.length) {
+    throw new Error("Vendure no confirmó todos los talles. Actualizá el listado antes de reintentar.");
   }
-  if (hermanas.length && (imagenesArchivos.length || imagenesActuales.length)) {
-    await sincronizarGaleriaColor(productId, nombreColor, imagen, varianteCreada.id);
+  let aviso = "";
+  if (hermanas.length && imagenesArchivos.length) {
+    try {
+      for (const { id } of hermanas) {
+        await client.mutate({ mutation: ACTUALIZAR_VARIANTE, variables: { input: { id, ...imagen } } });
+      }
+    } catch {
+      aviso = "Las variantes nuevas se guardaron. Revisá las fotos de las variantes existentes de este color.";
+    }
   }
-  return varianteCreada;
+  return aviso;
 }
 
 export async function actualizarVariante({
