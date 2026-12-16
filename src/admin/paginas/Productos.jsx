@@ -15,7 +15,7 @@ import {
   actualizarProducto,
   cambiarEstadoProducto,
   eliminarProducto,
-  crearVariante,
+  crearVariantesPorTalle,
   actualizarVariante,
   buscarProductos,
   buscarVariantes,
@@ -52,6 +52,7 @@ const TALLES_NUMERICOS = [
   "58",
   "60",
 ];
+const TALLES_RAPIDOS = ["28", "30", "32", "34", "36", "38", "40", "42", "44"];
 const FORM_PRODUCTO_INICIAL = {
   nombre: "",
   marca: "",
@@ -154,12 +155,17 @@ function Productos() {
   const [menuAccionesAbiertoId, setMenuAccionesAbiertoId] = useState(null);
   const [formProducto, setFormProducto] = useState(FORM_PRODUCTO_INICIAL);
   const [formVariante, setFormVariante] = useState(FORM_VARIANTE_INICIAL);
+  const [filasTalles, setFilasTalles] = useState([]);
+  const [otroTalle, setOtroTalle] = useState(null);
+  const [productoNuevo, setProductoNuevo] = useState(null);
+  const barcodesRef = useRef(new Map());
+  const guardadoEnCurso = useRef(false);
+  const solicitudOpciones = useRef(0);
   const [varianteEditandoId, setVarianteEditandoId] = useState(null);
   const [imagenVariante, setImagenVariante] = useState(IMAGEN_VACIA);
   const [galeria, setGaleria] = useState({ actuales: [], archivos: [], modificada: false });
   const [productoVariantesAbiertoId, setProductoVariantesAbiertoId] =
     useState(null);
-  const [colorSeleccionado, setColorSeleccionado] = useState(false);
   const primeraCargaListado = useRef(true);
   const solicitudListadoRef = useRef(0);
   const cargarDatosRef = useRef(null);
@@ -284,6 +290,7 @@ function Productos() {
   }
   cargarDatosRef.current = cargarDatos;
   async function cargarOpcionesProducto(productoId) {
+    const solicitud = ++solicitudOpciones.current;
     if (!productoId) {
       setOpcionesProducto({
         color: null,
@@ -295,16 +302,16 @@ function Productos() {
     setError(null);
     try {
       const opciones = await obtenerOpcionesProducto(productoId);
-      console.log("OPCIONES DEL PRODUCTO:", opciones);
-      setOpcionesProducto(opciones);
+      if (solicitud === solicitudOpciones.current) setOpcionesProducto(opciones);
     } catch (err) {
+      if (solicitud !== solicitudOpciones.current) return;
       setOpcionesProducto({
         color: null,
         talle: null,
       });
       setError(err.message);
     } finally {
-      setCargandoOpciones(false);
+      if (solicitud === solicitudOpciones.current) setCargandoOpciones(false);
     }
   }
   function manejarCampoProducto(e) {
@@ -330,6 +337,11 @@ function Productos() {
         color: "",
         talle: "",
       }));
+      setFilasTalles([]);
+      setOtroTalle(null);
+        setGaleria({ actuales: [], archivos: [], modificada: false });
+      setOpcionesProducto({ color: null, talle: null });
+      if (!value) setCargandoOpciones(false);
       cargarOpcionesProducto(value);
     }
   }
@@ -338,8 +350,10 @@ function Productos() {
       ...anterior,
       color,
     }));
-    setColorSeleccionado(true);
     if (!varianteEditandoId) {
+      setFilasTalles([]);
+      setOtroTalle(null);
+      setError(null);
       const variantes = productos.find((p) => String(p.id) === String(formVariante.productoId))?.variantes || [];
       const existente = variantes.find((v) => normalizarBusqueda(v.color) === normalizarBusqueda(color) && v.galeria?.length);
       setGaleria({ actuales: existente?.galeria || [], archivos: [], modificada: false });
@@ -391,10 +405,15 @@ function Productos() {
     setModalAbierto("producto");
   }
   function abrirModalVariante(productoId = "") {
+    setFilasTalles([]);
+    setOtroTalle(null);
+    if (!productoId) {
+      ++solicitudOpciones.current;
+      setCargandoOpciones(false);
+    }
     setVarianteEditandoId(null);
     setError(null);
     setMensajeExito("");
-    setColorSeleccionado(false);
     setImagenVariante(IMAGEN_VACIA);
     setGaleria({ actuales: [], archivos: [], modificada: false });
     setFormVariante({
@@ -416,7 +435,6 @@ function Productos() {
     setVarianteEditandoId(variante.id);
     setError(null);
     setMensajeExito("");
-    setColorSeleccionado(true);
     setFormVariante({
       productoId: variante.productoId || "",
       color: variante.color || "",
@@ -445,11 +463,12 @@ function Productos() {
     if (guardando) {
       return;
     }
+    ++solicitudOpciones.current;
+    setCargandoOpciones(false);
     setModalAbierto(null);
     setError(null);
     setMensajeExito("");
     setAdvertenciasNombre([]);
-    setColorSeleccionado(false);
     setImagenVariante(IMAGEN_VACIA);
     setGaleria({ actuales: [], archivos: [], modificada: false });
     setOpcionesProducto({
@@ -459,43 +478,36 @@ function Productos() {
   }
   async function manejarCrearProducto(e) {
     e.preventDefault();
+    if (guardadoEnCurso.current) return;
+    const seguir = e.nativeEvent.submitter?.value === "variantes";
+    guardadoEnCurso.current = true;
     setGuardando(true);
     setError(null);
-    setMensajeExito("");
     try {
+      const datos = { ...formProducto };
       if (productoEditandoId) {
-        await actualizarProducto({
-          productId: productoEditandoId,
-          nombre: formProducto.nombre,
-          marca: formProducto.marca,
-          genero: formProducto.genero,
-          tipoProducto: formProducto.tipoProducto,
-          descripcion: formProducto.descripcion,
-          activo: formProducto.activo,
-        });
+        await actualizarProducto({ productId: productoEditandoId, ...datos });
+        setModalAbierto(null);
         setMensajeExito("Producto actualizado correctamente.");
       } else {
-        await crearProducto({
-          nombre: formProducto.nombre,
-          marca: formProducto.marca,
-          genero: formProducto.genero,
-          tipoProducto: formProducto.tipoProducto,
-          descripcion: formProducto.descripcion,
-          activo: formProducto.activo,
-        });
-        setMensajeExito("Producto creado correctamente.");
+        const creado = await crearProducto(datos);
+        if (!creado?.id) throw new Error("Vendure no confirmó el alta del producto.");
+        if (seguir) {
+          setProductoNuevo({ id: creado.id, nombre: datos.nombre.trim(), tipoProducto: datos.tipoProducto });
+          abrirModalVariante(creado.id);
+        } else {
+          setModalAbierto(null);
+          setMensajeExito("Producto creado correctamente.");
+        }
       }
       setFormProducto(FORM_PRODUCTO_INICIAL);
       setProductoEditandoId(null);
       setAdvertenciasNombre([]);
       await cargarDatos(busqueda);
-      setTimeout(() => {
-        setModalAbierto(null);
-        setMensajeExito("");
-      }, 4000);
     } catch (err) {
       setError(err.message);
     } finally {
+      guardadoEnCurso.current = false;
       setGuardando(false);
     }
   }
@@ -552,10 +564,67 @@ function Productos() {
       setProcesandoProductoId(null);
     }
   }
+  function alternarTalle(talle) {
+    setError(null);
+    setFilasTalles((filas) => filas.some((fila) => fila.talle === talle)
+      ? filas.filter((fila) => fila.talle !== talle)
+      : [...filas.filter((fila) => talle && fila.talle), { talle, sku: "" }]);
+  }
+
+  function agregarOtroTalle() {
+    const talle = otroTalle.trim().toUpperCase();
+    if (!/^\d{1,2}$/.test(talle) && !TALLES_ALFABETICOS.includes(talle)) {
+      setError("Ingresá un talle numérico de hasta dos dígitos o un talle alfabético válido.");
+      return;
+    }
+    if (tallesColor.includes(normalizarBusqueda(talle))) {
+      setError("Ese talle ya existe para el color seleccionado.");
+      return;
+    }
+    if (!filasTalles.some((fila) => fila.talle === talle)) alternarTalle(talle);
+    setOtroTalle(null);
+  }
+
+  async function guardarTalles(otroColor) {
+    if (guardadoEnCurso.current || !loteValido) return;
+    guardadoEnCurso.current = true;
+    setGuardando(true);
+    setError(null);
+    setMensajeExito("");
+    try {
+      const aviso = await crearVariantesPorTalle({
+        productId: formVariante.productoId,
+        color: formVariante.color,
+        filas: filasTalles.map(({ talle, sku }) => ({ talle, sku: sku.trim() })),
+        precio: puedeModificarPrecios ? formVariante.precio : null,
+        activo: puedeModificarPrecios && formVariante.activo,
+        enTemporada: formVariante.enTemporada,
+        imagenesActuales: galeria.actuales,
+        imagenesArchivos: galeria.archivos,
+      });
+      const cantidad = filasTalles.length;
+      if (otroColor) {
+        abrirModalVariante(formVariante.productoId);
+      } else {
+        setModalAbierto(null);
+        setFilasTalles([]);
+      }
+      setMensajeExito(aviso || (puedeModificarPrecios
+        ? `Variantes guardadas: ${cantidad}.`
+        : `Variantes guardadas inactivas: ${cantidad}. Un administrador debe cargar el precio para activarlas.`));
+      await cargarDatos(busqueda);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      guardadoEnCurso.current = false;
+      setGuardando(false);
+    }
+  }
+
   async function manejarCrearVariante(e) {
     e.preventDefault();
-    if (!varianteEditandoId && !colorSeleccionado) {
-      setError("Debés seleccionar un color de la lista.");
+    if (!varianteEditandoId) {
+      await guardarTalles(e.nativeEvent.submitter?.value === "otro-color");
       return;
     }
     const colorNormalizado = obtenerValorCanonico(
@@ -588,71 +657,31 @@ function Productos() {
         return;
       }
     }
-    const productoSeleccionado = productos.find(
-      (producto) => String(producto.id) === String(formVariante.productoId),
-    );
-    if (!varianteEditandoId) {
-      const varianteExistente = productoSeleccionado?.variantes?.some(
-        (variante) =>
-          normalizarBusqueda(variante.color) ===
-            normalizarBusqueda(colorNormalizado) &&
-          normalizarBusqueda(variante.talle) ===
-            normalizarBusqueda(talleNormalizado),
-      );
-      if (varianteExistente) {
-        setError(
-          "Ya existe una variante con ese color y talle para este producto.",
-        );
-        return;
-      }
-    }
     setGuardando(true);
     setError(null);
     setMensajeExito("");
     try {
-      if (varianteEditandoId) {
-        await actualizarVariante({
-          variantId: varianteEditandoId,
-          sku: formVariante.barcode,
-          precio: puedeModificarPrecios ? formVariante.precio : null,
-          activo: formVariante.activo,
-          enTemporada: formVariante.enTemporada,
-          imagenArchivo: imagenVariante.archivo,
-          imagenActual: imagenVariante.actual,
-          quitarImagen: imagenVariante.quitar,
-          productId: formVariante.productoId,
-          color: colorNormalizado,
-          talle: talleNormalizado,
-          imagenesActuales: galeria.actuales,
-          imagenesArchivos: galeria.archivos,
-          galeriaModificada: galeria.modificada,
-        });
-        setMensajeExito("Variante actualizada correctamente.");
-      } else {
-        await crearVariante({
-          productId: formVariante.productoId,
-          color: colorNormalizado,
-          talle: talleNormalizado,
-          sku: formVariante.barcode,
-          // Sin permiso de precios la variante nace sin precio e inactiva.
-          precio: puedeModificarPrecios ? formVariante.precio : null,
-          activo: puedeModificarPrecios ? formVariante.activo : false,
-          enTemporada: formVariante.enTemporada,
-          imagenArchivo: imagenVariante.archivo,
-          imagenesActuales: galeria.actuales,
-          imagenesArchivos: galeria.archivos,
-        });
-        setMensajeExito(
-          puedeModificarPrecios
-            ? "Variante guardada correctamente."
-            : "Variante guardada inactiva. El administrador debe cargar el precio para activarla.",
-        );
-      }
+      await actualizarVariante({
+        variantId: varianteEditandoId,
+        sku: formVariante.barcode,
+        precio: puedeModificarPrecios ? formVariante.precio : null,
+        activo: formVariante.activo,
+        enTemporada: formVariante.enTemporada,
+        imagenArchivo: imagenVariante.archivo,
+        imagenActual: imagenVariante.actual,
+        quitarImagen: imagenVariante.quitar,
+        productId: formVariante.productoId,
+        color: colorNormalizado,
+        talle: talleNormalizado,
+        imagenesActuales: galeria.actuales,
+        imagenesArchivos: galeria.archivos,
+        galeriaModificada: galeria.modificada,
+      });
+      setMensajeExito("Variante actualizada correctamente.");
       setFormVariante(FORM_VARIANTE_INICIAL);
       setVarianteEditandoId(null);
-      setColorSeleccionado(false);
       setImagenVariante(IMAGEN_VACIA);
-    setGaleria({ actuales: [], archivos: [], modificada: false });
+      setGaleria({ actuales: [], archivos: [], modificada: false });
       setOpcionesProducto({ color: null, talle: null });
       await cargarDatos(busqueda);
       setTimeout(() => {
@@ -748,6 +777,38 @@ function Productos() {
       (talle) =>
         normalizarBusqueda(talle) === normalizarBusqueda(formVariante.talle),
     );
+  const productosParaVariante = productoNuevo && !productos.some((p) => String(p.id) === String(productoNuevo.id))
+    ? [productoNuevo, ...productos] : productos;
+  const productoParaVariante = productosParaVariante.find((p) => String(p.id) === String(formVariante.productoId));
+  const tallesColor = (productoParaVariante?.variantes || [])
+    .filter((v) => normalizarBusqueda(v.color) === normalizarBusqueda(formVariante.color))
+    .map((v) => normalizarBusqueda(v.talle));
+  const usaTallesNumericos = tallesExistentesProducto.some(({ nombre }) => /^\d+$/.test(nombre)) ||
+    /jean|pantal|bermuda/i.test(productoParaVariante?.tipoProducto || "");
+  const tallesRapidos = obtenerValoresSinRepetidos(
+    usaTallesNumericos ? TALLES_RAPIDOS : TALLES_ALFABETICOS,
+    tallesExistentesProducto,
+    filasTalles.map(({ talle }) => talle),
+  );
+  const faltanBarcodes = filasTalles.filter(({ sku }) => !sku.trim()).length;
+  const conteoBarcodes = new Map();
+  for (const { sku } of filasTalles) {
+    const clave = sku.trim().toLowerCase();
+    if (clave) conteoBarcodes.set(clave, (conteoBarcodes.get(clave) || 0) + 1);
+  }
+  const loteValido = Boolean(formVariante.productoId && formVariante.color && filasTalles.length &&
+    !faltanBarcodes && !filasTalles.some(({ sku }) => sku.trim().length > 100 ||
+      conteoBarcodes.get(sku.trim().toLowerCase()) > 1) && otroTalle === null &&
+    !guardando && !cargandoOpciones && (!puedeModificarPrecios ||
+      (formVariante.precio !== "" && Number(formVariante.precio) >= 0)));
+  const resumenTalles = filasTalles.length ? (
+    <p className="admin-productos__resumen-talles" aria-live="polite">
+      {filasTalles.length} {filasTalles.length === 1 ? "variante" : "variantes"}: {formVariante.color}{" "}
+      {filasTalles.map(({ talle }) => talle || "Sin talle").join(", ")}
+      {faltanBarcodes === 1 && " (falta 1 barcode)"}
+      {faltanBarcodes > 1 && ` (faltan ${faltanBarcodes} barcodes)`}
+    </p>
+  ) : null;
   return (
     <main className="estructura">
       <Contenedor>
@@ -1139,6 +1200,11 @@ function Productos() {
           titulo={productoEditandoId ? "Editar producto" : "Nuevo producto"}
           onClose={cerrarModal}
           formId="formulario-nuevo-producto"
+          claseContenido="admin-productos__modal-carga"
+          botonConfirmar={productoEditandoId ? "Guardar" : "Guardar y cargar variantes"}
+          valorConfirmar={productoEditandoId ? undefined : "variantes"}
+          botonConfirmarDeshabilitado={guardando}
+          accionSecundaria={!productoEditandoId && { texto: "Guardar", valor: "guardar", deshabilitada: guardando }}
         >
           <form
             id="formulario-nuevo-producto"
@@ -1222,7 +1288,7 @@ function Productos() {
               </select>
             </div>
             <div className="estructura__campo">
-              <label htmlFor="producto-descripcion">Descripción</label>
+              <label htmlFor="producto-descripcion">Descripción (opcional)</label>
               <textarea
                 id="producto-descripcion"
                 name="descripcion"
@@ -1230,8 +1296,7 @@ function Productos() {
                 onChange={manejarCampoProducto}
               />
             </div>
-            <div className="estructura__campo">
-              <label htmlFor="producto-activo">Activo</label>
+            <div className="estructura__campo admin-productos__casilla">
               <input
                 id="producto-activo"
                 name="activo"
@@ -1239,7 +1304,9 @@ function Productos() {
                 checked={formProducto.activo}
                 onChange={manejarCampoProducto}
               />
+              <label htmlFor="producto-activo">Activo (se publica en la web)</label>
             </div>
+            {error && <p role="alert">{error}</p>}
             {mensajeExito ? (
               <p className="estructura__tarjeta fondo-verde">{mensajeExito}</p>
             ) : (
@@ -1305,7 +1372,143 @@ function Productos() {
           </form>
         </ModalAdmin>
       )}
-      {modalAbierto === "variante" && (
+      {modalAbierto === "variante" && !varianteEditandoId && (
+        <ModalAdmin
+          titulo="Nueva variante"
+          onClose={cerrarModal}
+          formId="formulario-talles"
+          claseContenido="admin-productos__modal-carga admin-productos__modal-talles"
+          botonConfirmar={filasTalles.length ? `Guardar ${filasTalles.length} ${filasTalles.length === 1 ? "variante" : "variantes"}` : "Guardar variantes"}
+          botonConfirmarDeshabilitado={!loteValido}
+          accionSecundaria={{ texto: "Guardar y cargar otro color", valor: "otro-color", deshabilitada: !loteValido }}
+          resumen={resumenTalles}
+        >
+          <form id="formulario-talles" className="estructura__formulario" onSubmit={manejarCrearVariante}>
+            <div className="admin-productos__datos-talles">
+              <div className="estructura__campo">
+                <label htmlFor="talles-producto">Producto</label>
+                <select id="talles-producto" name="productoId" required
+                  value={formVariante.productoId} onChange={manejarCampoVariante}
+                  disabled={guardando} autoFocus>
+                  <option value="">Seleccionar producto</option>
+                  {productosParaVariante.map((producto) => (
+                    <option key={producto.id} value={producto.id}>{producto.nombre}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="admin-productos__color-precio">
+                <div className="estructura__campo">
+                  <label htmlFor="talles-color">Color</label>
+                  <select id="talles-color" value={formVariante.color}
+                    onChange={(e) => seleccionarColor(e.target.value)}
+                    disabled={!formVariante.productoId || guardando || cargandoOpciones} required>
+                    <option value="">Seleccionar color</option>
+                    {coloresDisponibles.map((color) => <option key={color}>{color}</option>)}
+                  </select>
+                </div>
+                <div className="estructura__campo">
+                  <label htmlFor="talles-precio">Precio (para todos los talles)</label>
+                  <input id="talles-precio" name="precio" type="number" min="0" step="0.01"
+                    value={formVariante.precio} onChange={manejarCampoVariante}
+                    required={puedeModificarPrecios} disabled={!puedeModificarPrecios || guardando} />
+                  {!puedeModificarPrecios && <small>Solo el administrador puede cargar precios.</small>}
+                </div>
+              </div>
+              <fieldset className="admin-productos__selector-talles" disabled={!formVariante.color || guardando || cargandoOpciones}>
+                <legend>Talles (tocá los que querés cargar)</legend>
+                <div className="admin-productos__botones-talles">
+                  {tallesRapidos.map((talle) => (
+                    <button key={talle} type="button"
+                      disabled={tallesColor.includes(normalizarBusqueda(talle))}
+                      aria-pressed={filasTalles.some((fila) => fila.talle === talle)}
+                      onClick={() => alternarTalle(talle)}>{talle}</button>
+                  ))}
+                  <button type="button" aria-expanded={otroTalle !== null} onClick={() => setOtroTalle(otroTalle === null ? "" : null)}>Otro</button>
+                </div>
+                {otroTalle !== null && (
+                  <div className="admin-productos__otro-talle">
+                    <input aria-label="Otro talle" value={otroTalle} maxLength={4}
+                      onChange={(e) => setOtroTalle(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          agregarOtroTalle();
+                        }
+                      }} />
+                    <button type="button" onClick={agregarOtroTalle}>Agregar</button>
+                    {!opcionesProducto.talle && !tallesColor.includes("") && (
+                      <button type="button" onClick={() => { alternarTalle(""); setOtroTalle(null); }}>Sin talle</button>
+                    )}
+                  </div>
+                )}
+              </fieldset>
+              {filasTalles.length > 0 && (
+                <div className="admin-productos__barcodes">
+                  <div className="admin-productos__barcode-fila admin-productos__barcode-titulos" aria-hidden="true">
+                    <span>Talle</span><span>Barcode</span>
+                  </div>
+                  {filasTalles.map(({ talle, sku }, indice) => {
+                    const duplicado = Boolean(sku.trim()) && conteoBarcodes.get(sku.trim().toLowerCase()) > 1;
+                    return (
+                      <div className="admin-productos__barcode-fila" key={talle}>
+                        <strong>{talle || "Sin talle"}</strong>
+                        <div className="estructura__campo">
+                          <input type="text" aria-label={`Barcode para ${talle || "variante sin talle"}`}
+                            aria-invalid={duplicado} aria-describedby={duplicado ? `barcode-error-${indice}` : undefined}
+                            autoComplete="off" maxLength={100}
+                            placeholder="Escanear o escribir barcode"
+                            disabled={guardando} required value={sku}
+                            ref={(elemento) => {
+                              if (elemento) barcodesRef.current.set(talle, elemento);
+                              else barcodesRef.current.delete(talle);
+                            }}
+                            onChange={(e) => {
+                              const valor = e.target.value;
+                              setFilasTalles((filas) => filas.map((fila) => fila.talle === talle ? { ...fila, sku: valor } : fila));
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.code === "NumpadEnter") {
+                                e.preventDefault();
+                                const siguiente = filasTalles[indice + 1];
+                                if (siguiente) barcodesRef.current.get(siguiente.talle)?.focus();
+                              }
+                            }} />
+                          {duplicado && <small id={`barcode-error-${indice}`}>Barcode repetido en esta carga.</small>}
+                        </div>
+                        <button type="button" aria-label={`Quitar ${talle || "variante sin talle"}`}
+                          disabled={guardando} onClick={() => alternarTalle(talle)}>×</button>
+                      </div>
+                    );
+                  })}
+                  <p>Enter pasa al barcode del talle siguiente.</p>
+                </div>
+              )}
+              {cargandoOpciones && <p role="status">Cargando opciones del producto...</p>}
+              {guardando && <p role="status">Guardando variantes...</p>}
+              {error && <p className="login-admin__error" role="alert">{error}</p>}
+              {mensajeExito && <p role="status">{mensajeExito}</p>}
+            </div>
+            <div className="admin-productos__fotos-talles">
+              <SelectorImagen etiqueta="Fotos del color" zonaArrastre
+                imagenesActuales={galeria.actuales} archivos={galeria.archivos}
+                onCambiarGaleria={(actuales, archivos) => setGaleria({ actuales, archivos, modificada: true })}
+                deshabilitado={guardando || !formVariante.color} />
+              <div className="estructura__campo admin-productos__casilla">
+                <input id="talles-activo" type="checkbox" name="activo"
+                  checked={puedeModificarPrecios && formVariante.activo}
+                  onChange={manejarCampoVariante} disabled={guardando || !puedeModificarPrecios} />
+                <label htmlFor="talles-activo">Activo (se publica en la web)</label>
+              </div>
+              <div className="estructura__campo admin-productos__casilla">
+                <input id="talles-seasons" type="checkbox" name="enTemporada"
+                  checked={formVariante.enTemporada} onChange={manejarCampoVariante} disabled={guardando} />
+                <label htmlFor="talles-seasons">Incluir en Seasons</label>
+              </div>
+            </div>
+          </form>
+        </ModalAdmin>
+      )}
+      {modalAbierto === "variante" && varianteEditandoId && (
         <ModalAdmin
           titulo={varianteEditandoId ? "Editar variante" : "Nueva variante"}
           onClose={cerrarModal}

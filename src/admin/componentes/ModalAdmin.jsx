@@ -6,6 +6,10 @@ function ModalAdmin({
   onClose,
   formId,
   botonConfirmar = "Guardar",
+  valorConfirmar,
+  accionSecundaria,
+  resumen,
+  claseContenido = "",
   botonConfirmarDeshabilitado = false,
 }) {
   return (
@@ -17,7 +21,7 @@ function ModalAdmin({
         onClick={onClose}
       />
 
-      <section className="estructura__modal-contenido">
+      <section className={`estructura__modal-contenido ${claseContenido}`}>
         <header className="estructura__modal-encabezado">
           <h2>{titulo}</h2>
 
@@ -34,12 +38,22 @@ function ModalAdmin({
         <div className="estructura__modal-cuerpo">{children}</div>
 
         <footer className="estructura__modal-acciones">
+          {resumen}
           <Boton variante="admin" onClick={onClose} type="button">
             Cancelar
           </Boton>
 
+          {accionSecundaria && (
+            <Boton variante="admin" type="submit" form={formId}
+              name="accion" value={accionSecundaria.valor}
+              disabled={accionSecundaria.deshabilitada}>
+              {accionSecundaria.texto}
+            </Boton>
+          )}
           <Boton
             type="submit"
+            name={valorConfirmar ? "accion" : undefined}
+            value={valorConfirmar}
             form={formId}
             disabled={botonConfirmarDeshabilitado}
           >

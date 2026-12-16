@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useState, useRef } from "react";
 import { FiImage, FiTrash2, FiUpload } from "react-icons/fi";
 
+const LISTA_VACIA = [];
 const TAMANIO_MAXIMO = 20 * 1024 * 1024;
 
 const TIPOS_ACEPTADOS = [
@@ -42,9 +43,10 @@ function SelectorImagen({
   onSeleccionarArchivo,
   deshabilitado = false,
   mostrarMiniatura = true,
-  imagenesActuales = [],
-  archivos = [],
+  imagenesActuales = LISTA_VACIA,
+  archivos = LISTA_VACIA,
   onCambiarGaleria = null,
+  zonaArrastre = false,
 }) {
   const [errorArchivo, setErrorArchivo] = useState("");
   const inputRef = useRef(null);
@@ -65,21 +67,26 @@ function SelectorImagen({
   );
 
   const [previews, setPreviews] = useState([]);
+  const esGaleria = Boolean(onCambiarGaleria);
   useEffect(() => {
-    if (!onCambiarGaleria) return;
+    if (!esGaleria) return;
     const urls = archivos.map((item) => URL.createObjectURL(item));
     setPreviews(urls);
     return () => urls.forEach((url) => URL.revokeObjectURL(url));
-  }, [archivos, onCambiarGaleria]);
+  }, [archivos, esGaleria]);
   const urlMostrar = vistaPrevia || imagenActual?.url || null;
   const hayImagen = Boolean(archivo || imagenActual?.url);
 
+  function agregarArchivos(elegidos) {
+    if (!elegidos.length || deshabilitado) return;
+    const error = elegidos.map(validarArchivo).find(Boolean) || "";
+    setErrorArchivo(error);
+    if (!error) onCambiarGaleria(imagenesActuales, [...archivos, ...elegidos]);
+  }
+
   function manejarCambio(e) {
     if (onCambiarGaleria) {
-      const elegidos = Array.from(e.target.files || []);
-      const error = elegidos.map(validarArchivo).find(Boolean) || "";
-      setErrorArchivo(error);
-      if (!error && elegidos.length) onCambiarGaleria(imagenesActuales, [...archivos, ...elegidos]);
+      agregarArchivos(Array.from(e.target.files || []));
       e.target.value = "";
       return;
     }
@@ -112,7 +119,7 @@ function SelectorImagen({
       <label htmlFor={idEntrada}>{etiqueta}</label>
 
       {onCambiarGaleria && (
-        <div className="admin-productos__galeria" style={{display:"flex",flexWrap:"wrap",gap:"var(--espacio-2)",marginBottom:"var(--espacio-2)"}}>
+        <div className="admin-productos__galeria" style={imagenesActuales.length || archivos.length ? { display: "flex", flexWrap: "wrap", gap: "var(--espacio-2)", marginBottom: "var(--espacio-2)" } : undefined}>
           {imagenesActuales.map((item, indice) => (
             <div key={`asset-${item.id}`} style={{width:96}}>
               <img src={item.url} alt={`Foto ${indice + 1}`} style={{width:96,height:110,objectFit:"contain"}} />
@@ -127,7 +134,13 @@ function SelectorImagen({
           ))}
         </div>
       )}
-      <div className="admin-productos__imagen">
+      <div className="admin-productos__imagen"
+        onDragOver={zonaArrastre ? (evento) => evento.preventDefault() : undefined}
+        onDrop={zonaArrastre ? (evento) => {
+          evento.preventDefault();
+          agregarArchivos(Array.from(evento.dataTransfer.files));
+        } : undefined}
+      >
         {!onCambiarGaleria && mostrarMiniatura && <div className="admin-productos__imagen-miniatura">
           {hayImagen ? (
             <img src={urlMostrar} alt={etiqueta} />
@@ -141,6 +154,7 @@ function SelectorImagen({
             ref={inputRef}
             id={idEntrada}
             type="file"
+            hidden={zonaArrastre}
             multiple={Boolean(onCambiarGaleria)}
             accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
             onChange={manejarCambio}
@@ -148,15 +162,20 @@ function SelectorImagen({
             className="admin-productos__imagen-entrada"
           />
 
-          <FiUpload aria-hidden="true" />
+          {zonaArrastre ? (
+            <button type="button" className="admin-productos__soltar-fotos"
+              disabled={deshabilitado} onClick={() => inputRef.current?.click()}>
+              Arrastrá o elegí las fotos
+            </button>
+          ) : <FiUpload aria-hidden="true" />}
 
-          {!onCambiarGaleria ? <span className="admin-productos__imagen-estado">
+          {!zonaArrastre && (!onCambiarGaleria ? <span className="admin-productos__imagen-estado">
             {archivo
               ? `${archivo.name} · ${Math.round(archivo.size / 1024)} KB`
               : imagenActual
                 ? "Imagen guardada"
                 : "Sin imagen"}
-          </span> : <span className="admin-productos__imagen-estado">{imagenesActuales.length + archivos.length} fotografías</span>}
+          </span> : <span className="admin-productos__imagen-estado">{imagenesActuales.length + archivos.length} fotografías</span>)}
           {!onCambiarGaleria && hayImagen && (
             <button
               type="button"
@@ -171,10 +190,10 @@ function SelectorImagen({
         </div>
       </div>
 
-      <p className="admin-productos__imagen-ayuda">
+      {(!zonaArrastre || errorArchivo) && <p className="admin-productos__imagen-ayuda" role={errorArchivo ? "alert" : undefined}>
         {errorArchivo ||
           "JPG, PNG, WebP o AVIF, hasta 20 MB. La imagen se sube al guardar el formulario."}
-      </p>
+      </p>}
     </div>
   );
 }
