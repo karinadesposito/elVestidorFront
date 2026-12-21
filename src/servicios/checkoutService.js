@@ -1,3 +1,4 @@
+import { telefonoCheckoutValido } from './telefonoCheckout'
 import { gql } from '@apollo/client'
 import clienteTienda from './clienteTienda'
 import { recalcularPedidoActivo } from './carritoService'
@@ -435,9 +436,9 @@ export async function guardarCompradorCheckout(comprador) {
     firstName: texto(comprador?.nombre), lastName: texto(comprador?.apellido),
     emailAddress: texto(comprador?.email), phoneNumber: texto(comprador?.telefono),
   }
-  if (!input.firstName || !input.lastName || !input.phoneNumber ||
+  if (!input.firstName || !input.lastName || !telefonoCheckoutValido(input.phoneNumber) ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.emailAddress)) {
-    throw new Error('Completá nombre, apellido, email válido y teléfono.')
+    throw new Error('Completá nombre, apellido, email válido y teléfono con código de área.')
   }
   return ejecutarMutacion(GUARDAR_COMPRADOR, { input }, 'setCustomerForOrder',
     'No pudimos guardar los datos del comprador.')
@@ -460,13 +461,13 @@ export async function guardarDatosCheckout({
   if (
     !datosComprador.firstName ||
     !datosComprador.lastName ||
-    !datosComprador.phoneNumber ||
+    !telefonoCheckoutValido(datosComprador.phoneNumber) ||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
       datosComprador.emailAddress,
     )
   ) {
     throw new Error(
-      'Completá nombre, apellido, email válido y teléfono.',
+      'Completá nombre, apellido, email válido y teléfono con código de área.',
     )
   }
 

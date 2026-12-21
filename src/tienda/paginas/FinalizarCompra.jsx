@@ -1,5 +1,4 @@
-import FormularioEnvioZona from '../componentes/FormularioEnvioZona'
-import { seleccionarEnvioPorZona, envioZonaConfirmado, validarDireccionEnvioZona } from '../../servicios/envioZonaService'
+import { telefonoCheckoutValido } from '../../servicios/telefonoCheckout'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 
@@ -9,7 +8,6 @@ import Boton from '../../componentesReuse/Boton'
 import {
   obtenerPedidoCheckout,
   guardarCompradorCheckout,
-  guardarDatosCheckout,
   recuperarCarritoParaEditar,
   obtenerMetodosPago,
   iniciarPagoMercadoPago,
@@ -20,17 +18,42 @@ import {
 import FormularioEnvioCorreo from '../componentes/FormularioEnvioCorreo'
 import CotizacionEnvioCorreo from '../componentes/CotizacionEnvioCorreo'
 import {
-  obtenerEnvioCorreoActivo, guardarDestinoCorreo, cotizarEnvioCorreo,
-  seleccionarTarifaCorreo, verificarTarifaCorreo, seleccionarRetiroLocal, retiroLocalConfirmado
+  obtenerEnvioCorreoActivo, obtenerDisponibilidadCorreo, guardarDestinoCorreo, precotizarEnvioCorreo,
+  confirmarTarifaCorreo, verificarTarifaCorreo, seleccionarRetiroLocal, retiroLocalConfirmado, seleccionarRepartoLocal
 } from '../../servicios/envioCorreoService'
 import {
   DESTINO_CORREO_INICIAL, formularioDesdeEnvioCorreo,
-  construirDestinoCorreo, tarifaConfirmadaCorreo
+  construirDestinoCorreo, tarifaConfirmadaCorreo, clavePrecotizacionCorreo,
+  cotizacionConsultadaCorreo, importeTarifaCorreo, coincidenciaTarifaPrevia,
+  destinoEsRepartoLocal, ajustarModalidadDestinoCorreo, pedidoEsRepartoLocal, formularioDesdeRepartoLocal, repartoLocalConfirmado
 } from '../../servicios/envioCorreoDatos'
 
 import '../../estilos/FinalizarCompra.css'
 
 const CODIGO_MERCADO_PAGO = 'mercado-pago-checkout-pro'
+// Habilitación transitoria sólo en desarrollo hasta completar las pruebas de integración.
+const CORREO_EN_PRUEBAS = import.meta.env.DEV
+
+async function disponibilidadCorreoCheckout(pedido) {
+  if (!CORREO_EN_PRUEBAS || !pedido?.active || pedido.state !== 'AddingItems' || !pedido.totalQuantity) return false
+  try { return await obtenerDisponibilidadCorreo() }
+  catch { return false }
+}
+
+function modalidadGuardada(pedido, envio) {
+  return retiroLocalConfirmado(pedido, envio) ? 'local' : 'correo'
+}
+
+function destinoGuardado(pedido, envio) {
+  return pedidoEsRepartoLocal(pedido) && !envio
+    ? formularioDesdeRepartoLocal(pedido) : formularioDesdeEnvioCorreo(envio)
+}
+
+function datosConfirmados(pedido, envio) {
+  return Boolean(pedido?.customer && telefonoCheckoutValido(pedido.customer.phoneNumber) &&
+    (retiroLocalConfirmado(pedido, envio) || repartoLocalConfirmado(pedido, envio) ||
+      tarifaConfirmadaCorreo(envio, pedido)))
+}
 
 // La conciliación del worker puede necesitar hasta dos ciclos de dos minutos.
 const MAX_CONSULTAS_RETORNO = 90
@@ -123,9 +146,12 @@ function FinalizarCompra() {
   const [comprador, setComprador] = useState(COMPRADOR_INICIAL)
   const [direccion, setDireccion] = useState(DIRECCION_INICIAL)
   const [envioCorreo, setEnvioCorreo] = useState(null)
-  const [modalidadEntrega, setModalidadEntrega] = useState('zonas')
-  const [ahora, setAhora] = useState(Date.now())
+  const [correoDisponible, setCorreoDisponible] = useState(false)
+  const [modalidadEntrega, setModalidadEntrega] = useState('correo')
   const [destinoCorreo, setDestinoCorreo] = useState({ ...DESTINO_CORREO_INICIAL })
+  const [previa, setPrevia] = useState({ clave: '', cotizacion: null, error: '' })
+  const [seleccionPrevia, setSeleccionPrevia] = useState(null)
+  const [reintentoPrevia, setReintentoPrevia] = useState(0)
   const [entregaSeleccionada, setEntregaSeleccionada] = useState('')
   const [metodoPago, setMetodoPago] = useState(null)
   const [datosGuardados, setDatosGuardados] = useState(false)
@@ -146,18 +172,79 @@ function FinalizarCompra() {
   const pagoCerrado = pagoCerradoSinAcreditacion(pedido)
   const ocupado = cargando || procesando
   const tieneProductos = Boolean(pedido?.totalQuantity > 0)
-  const tarifaCorreo = tarifaConfirmadaCorreo(envioCorreo, pedido, ahora)
+  const tarifaCorreo = tarifaConfirmadaCorreo(envioCorreo, pedido)
   const retiroConfirmado = retiroLocalConfirmado(pedido, envioCorreo)
+  const destinoTandil = destinoEsRepartoLocal(destinoCorreo)
+  const repartoTandil = modalidadEntrega === 'correo' && destinoTandil
+  const telefonoValido = telefonoCheckoutValido(comprador.telefono)
+  const clavePrevia = editable && correoDisponible && modalidadEntrega === 'correo' && !repartoTandil
+    ? clavePrecotizacionCorreo(pedido, destinoCorreo) : ''
+  const claveEnvioGuardado = envioCorreo && pedido && String(envioCorreo.pedidoId) === String(pedido.id)
+    ? clavePrecotizacionCorreo(pedido, formularioDesdeEnvioCorreo(envioCorreo)) : ''
+  const cotizacionGuardada = clavePrevia && clavePrevia === claveEnvioGuardado &&
+    ['DISPONIBLE', 'SELECCIONADA'].includes(envioCorreo?.estadoCotizacion) &&
+    cotizacionConsultadaCorreo(envioCorreo?.cotizacion) ? envioCorreo.cotizacion : null
+  const cotizacionPrevia = clavePrevia && previa.clave === clavePrevia &&
+    cotizacionConsultadaCorreo(previa.cotizacion) ? previa.cotizacion : null
+  const cotizacionVisible = cotizacionGuardada || cotizacionPrevia
+  const errorPrevia = !cotizacionVisible && clavePrevia && previa.clave === clavePrevia ? previa.error : ''
+  const necesitaPrevia = Boolean(clavePrevia && !cotizacionVisible && !errorPrevia && !ocupado)
+  const tarifaGuardada = cotizacionGuardada?.tarifas.find(t => t.producto === cotizacionGuardada.productoSeleccionado)
+  const seleccionActiva = seleccionPrevia?.clave === clavePrevia ? seleccionPrevia : tarifaGuardada ? {
+    clave: clavePrevia, producto: tarifaGuardada.producto, importe: importeTarifaCorreo(tarifaGuardada),
+  } : null
+  const tarifaPrevia = coincidenciaTarifaPrevia(cotizacionVisible, seleccionActiva)
+  const precioPrevia = modalidadEntrega === 'local' || repartoTandil ? 0
+    : modalidadEntrega === 'correo' ? importeTarifaCorreo(tarifaPrevia) : null
   const entregaConfirmada = modalidadEntrega === 'local' ? retiroConfirmado
-    : modalidadEntrega === 'zonas' ? envioZonaConfirmado(pedido) : Boolean(tarifaCorreo)
+    : repartoTandil ? repartoLocalConfirmado(pedido, envioCorreo)
+    : correoDisponible && Boolean(tarifaCorreo && tarifaPrevia && tarifaCorreo.producto === tarifaPrevia.producto &&
+      importeTarifaCorreo(tarifaCorreo) === importeTarifaCorreo(tarifaPrevia))
 
   useEffect(() => {
-    setAhora(Date.now())
-    if (!envioCorreo?.cotizacion) return
-    const temporizador = window.setInterval(() => setAhora(Date.now()), 1000)
-    return () => window.clearInterval(temporizador)
-  }, [envioCorreo?.cotizacion?.vence])
+    if (!necesitaPrevia) return
+    let vigente = true
+    const [pedidoId, , entrada] = JSON.parse(clavePrevia)
+    // El efecto depende sólo de carrito y destino geográfico. Escribir calle/teléfono
+    // no dispara peticiones ni borra el precio. Las respuestas viejas se descartan.
+    const demora = window.setTimeout(async () => {
+      try {
+        const cotizacion = await precotizarEnvioCorreo(entrada, pedidoId)
+        if (!cotizacionConsultadaCorreo(cotizacion)) throw new Error('No encontramos opciones de envío. Reintentá.')
+        if (vigente) {
+          setPrevia({ clave: clavePrevia, cotizacion, error: '' })
+        }
+      } catch (fallo) {
+        if (vigente) setPrevia({ clave: clavePrevia, cotizacion: null,
+          error: fallo.message || 'No pudimos consultar el costo del envío.' })
+      }
+    }, 350)
+    return () => { vigente = false; window.clearTimeout(demora) }
+  }, [clavePrevia, necesitaPrevia, reintentoPrevia])
 
+  function reintentarPrevia() {
+    setPrevia({ clave: '', cotizacion: null, error: '' })
+    setReintentoPrevia(n => n + 1)
+  }
+
+  function elegirTarifaPrevia(tarifa) {
+    if (!clavePrevia || importeTarifaCorreo(tarifa) === null) return
+    setSeleccionPrevia({ clave: clavePrevia, producto: tarifa.producto, importe: importeTarifaCorreo(tarifa) })
+    if (tarifaCorreo?.producto !== tarifa.producto ||
+        importeTarifaCorreo(tarifaCorreo) !== importeTarifaCorreo(tarifa)) invalidarDatosGuardados()
+  }
+
+  function cambiarFormaEntrega(forma) {
+    if (forma === 'D' || forma === 'S') {
+      setModalidadEntrega('correo')
+      setDestinoCorreo(actual => actual.modalidad === forma ? actual
+        : { ...actual, modalidad: forma, codigoSucursal: '' })
+    } else {
+      setModalidadEntrega(forma)
+    }
+    setSeleccionPrevia(null)
+    invalidarDatosGuardados()
+  }
 
   const formatoPrecio = new Intl.NumberFormat('es-AR', {
     style: 'currency',
@@ -202,6 +289,7 @@ function FinalizarCompra() {
     setDatosGuardados(
       Boolean(
         cliente &&
+        telefonoCheckoutValido(cliente.phoneNumber) &&
         domicilio?.streetLine1 &&
         domicilio?.city &&
         domicilio?.province &&
@@ -241,7 +329,10 @@ function FinalizarCompra() {
 
     setCargando(true)
     setError('')
+    setPrevia({ clave: '', cotizacion: null, error: '' })
+    setSeleccionPrevia(null)
     setPedido(null)
+    setCorreoDisponible(false)
     setVerificacionAgotada(false)
     setConsultaRetornoPendiente(esRetornoPago)
 
@@ -313,12 +404,14 @@ function FinalizarCompra() {
         }
 
         const envio = resultado?.active ? await obtenerEnvioCorreoActivo(resultado.id) : null
+        const disponible = await disponibilidadCorreoCheckout(resultado)
         if (!activo) return
+        setCorreoDisponible(disponible)
         setEnvioCorreo(envio)
         if (resultado?.state === 'AddingItems') {
-          setDestinoCorreo(formularioDesdeEnvioCorreo(envio))
-          setDatosGuardados(Boolean(resultado.customer && (envio || retiroLocalConfirmado(resultado, envio) || envioZonaConfirmado(resultado))))
-          setModalidadEntrega(retiroLocalConfirmado(resultado, envio) ? 'local' : envioZonaConfirmado(resultado) ? 'zonas' : envio ? 'correo' : 'zonas')
+          setDestinoCorreo(destinoGuardado(resultado, envio))
+          setDatosGuardados(datosConfirmados(resultado, envio))
+          setModalidadEntrega(modalidadGuardada(resultado, envio))
           setEntregaSeleccionada(String(resultado.shippingLines?.[0]?.shippingMethod?.id || ''))
           const opciones = await consultarOpciones(resultado)
           if (activo) setMetodoPago(opciones.pago)
@@ -383,52 +476,102 @@ function FinalizarCompra() {
 
   async function guardarDatos(evento) {
     evento.preventDefault()
+    if (solicitudEnCurso.current || !editable) return
 
-    if (solicitudEnCurso.current || !editable) {
+    if (!telefonoValido) {
+      setError('Ingresá un teléfono válido con código de área.')
       return
     }
-
+    // Una opción preliminar nunca autoriza el pago. Se confirma nuevamente en el backend.
+    const elegida = modalidadEntrega === 'correo' && !repartoTandil
+      ? coincidenciaTarifaPrevia(cotizacionVisible, seleccionActiva) : null
+    if (modalidadEntrega === 'correo' && !repartoTandil && !elegida) {
+      setError('Elegí una opción de envío.')
+      return
+    }
     solicitudEnCurso.current = true
     setProcesando(true)
     setError('')
     setEntregaSeleccionada('')
     setMetodoPago(null)
     setDatosGuardados(false)
+    let envio = envioCorreo
 
     try {
-      // Validar sólo el destino que corresponde a la entrega elegida.
-      if (modalidadEntrega === 'correo') construirDestinoCorreo(destinoCorreo, envioCorreo?.revision ?? 0)
-      let envio = null
-      if (modalidadEntrega === 'zonas') {
-        await validarDireccionEnvioZona(direccion)
-        await guardarDatosCheckout({ comprador, direccion })
-        await seleccionarEnvioPorZona()
+      const retiro = modalidadEntrega === 'local'
+      if (!retiro) {
+        if (!repartoTandil && !correoDisponible) throw new Error('Correo Argentino todavía no está disponible.')
+        construirDestinoCorreo(destinoCorreo, envio?.revision ?? 0)
+      }
+      const compradorGuardado = await guardarCompradorCheckout(comprador)
+      if (String(compradorGuardado.id) !== String(pedido.id)) {
+        throw new Error('El carrito cambió. Actualizá el resumen antes de continuar.')
+      }
+      if (retiro) {
+        await seleccionarRetiroLocal()
+        envio = null
+        setEnvioCorreo(null)
+      } else if (repartoTandil) {
+        await seleccionarRepartoLocal(destinoCorreo, pedido.id)
+        envio = null
+        setEnvioCorreo(null)
       } else {
-        const compradorGuardado = await guardarCompradorCheckout(comprador)
-        if (String(compradorGuardado.id) !== String(pedido.id)) {
-          throw new Error('El carrito cambió. Actualizá el resumen antes de continuar.')
+        envio = await guardarDestinoCorreo(destinoCorreo, envio, pedido.id)
+        setEnvioCorreo(envio)
+        if (!envio?.paquete) throw new Error(envio?.errorPaquete || 'No pudimos calcular el paquete para estas prendas.')
+        // Confirmar por una sola mutación: vuelve a consultar al Correo y sólo aplica
+        // la tarifa si coincide con la que eligió el comprador. No hay carrera entre dos peticiones.
+        envio = await confirmarTarifaCorreo(envio, elegida.producto, importeTarifaCorreo(elegida))
+        setEnvioCorreo(envio)
+        if (String(envio.pedidoId) !== String(pedido.id)) throw new Error('El carrito cambió. Actualizá el resumen.')
+        const confirmada = coincidenciaTarifaPrevia(envio.cotizacion, {
+          producto: elegida.producto, importe: importeTarifaCorreo(elegida),
+        })
+        if (!confirmada || envio.estadoCotizacion !== 'SELECCIONADA' ||
+            envio.cotizacion?.productoSeleccionado !== elegida.producto) {
+          setSeleccionPrevia(null)
+          setPrevia({ clave: '', cotizacion: null, error: '' })
+          throw new Error('El costo de envío cambió. Revisá las opciones y elegí nuevamente.')
         }
-        const retiro = modalidadEntrega === 'local'
-        if (retiro) await seleccionarRetiroLocal()
-        envio = retiro ? null : await guardarDestinoCorreo(destinoCorreo, envioCorreo, pedido.id)
       }
       const resultado = await obtenerPedidoCheckout()
       if (!resultado || String(resultado.id) !== String(pedido.id)) {
-        throw new Error('El carrito cambió. Actualizá el resumen para consultar el destino guardado.')
+        throw new Error('El carrito cambió. Actualizá el resumen.')
+      }
+      if (modalidadEntrega === 'local' && !retiroLocalConfirmado(resultado, envio)) {
+        throw new Error('No pudimos confirmar el retiro en el local. Actualizá el resumen.')
+      }
+      if (repartoTandil && !repartoLocalConfirmado(resultado, envio)) {
+        throw new Error('No pudimos confirmar el reparto gratuito. Actualizá el resumen.')
+      }
+      if (modalidadEntrega === 'correo' && !repartoTandil) {
+        // No mostrar un total que sólo existió antes de recalcular los precios del pedido.
+        envio = await obtenerEnvioCorreoActivo(resultado.id)
+        setEnvioCorreo(envio)
+        const confirmada = tarifaConfirmadaCorreo(envio, resultado)
+        if (!confirmada || confirmada.producto !== elegida.producto ||
+            importeTarifaCorreo(confirmada) !== importeTarifaCorreo(elegida)) {
+          setSeleccionPrevia(null)
+          setPrevia({ clave: '', cotizacion: null, error: '' })
+          throw new Error('La tarifa cambió durante la confirmación. Elegí el envío nuevamente.')
+        }
       }
       aplicarDatosPedido(resultado)
       setEnvioCorreo(envio)
-      setDestinoCorreo(formularioDesdeEnvioCorreo(envio))
+      if (modalidadEntrega === 'correo') setDestinoCorreo(destinoGuardado(resultado, envio))
       setDatosGuardados(true)
       setEntregaSeleccionada(String(resultado.shippingLines?.[0]?.shippingMethod?.id || ''))
       const opciones = await consultarOpciones(resultado)
       setMetodoPago(opciones.pago)
     } catch (fallo) {
-      setError(
-        /failed to fetch|networkerror|load failed/i.test(fallo.message || '')
-          ? 'No pudimos conectar con la tienda. Revisá tu conexión e intentá guardar nuevamente.'
-          : fallo.message || 'No pudimos guardar tus datos.',
-      )
+      setDatosGuardados(false)
+      setError(/failed to fetch|networkerror|load failed/i.test(fallo.message || '')
+        ? 'No pudimos conectar con la tienda. Revisá tu conexión e intentá nuevamente.'
+        : fallo.message || 'No pudimos confirmar la entrega.')
+      if (modalidadEntrega === 'correo') {
+        // Recuperar la última revisión aunque el fallo ocurra después de guardar el destino.
+        try { setEnvioCorreo(await obtenerEnvioCorreoActivo(pedido.id)) } catch { /* conservar revisión conocida */ }
+      }
     } finally {
       solicitudEnCurso.current = false
       setProcesando(false)
@@ -450,15 +593,19 @@ function FinalizarCompra() {
     setError('')
 
     try {
+      setPrevia({ clave: '', cotizacion: null, error: '' })
+      setSeleccionPrevia(null)
       const resultado = await obtenerPedidoCheckout()
 
       aplicarDatosPedido(resultado)
       const envio = resultado?.active ? await obtenerEnvioCorreoActivo(resultado.id) : null
+      const disponible = await disponibilidadCorreoCheckout(resultado)
+      setCorreoDisponible(disponible)
       setEnvioCorreo(envio)
       if (resultado?.state === 'AddingItems') {
-        setDestinoCorreo(formularioDesdeEnvioCorreo(envio))
-        setDatosGuardados(Boolean(resultado.customer && (envio || retiroLocalConfirmado(resultado, envio) || envioZonaConfirmado(resultado))))
-          setModalidadEntrega(retiroLocalConfirmado(resultado, envio) ? 'local' : envioZonaConfirmado(resultado) ? 'zonas' : envio ? 'correo' : 'zonas')
+        setDestinoCorreo(destinoGuardado(resultado, envio))
+        setDatosGuardados(datosConfirmados(resultado, envio))
+        setModalidadEntrega(modalidadGuardada(resultado, envio))
         setEntregaSeleccionada(String(resultado.shippingLines?.[0]?.shippingMethod?.id || ''))
         const opciones = await consultarOpciones(resultado)
         setMetodoPago(opciones.pago)
@@ -486,38 +633,9 @@ function FinalizarCompra() {
   )
 
   const puedePagar =
-    !esRetornoPago && tieneProductos && datosGuardados &&
-    Boolean(metodoPago?.isEligible || pagoPendiente) &&
-    (editable ? entregaConfirmada :
-      esperandoPago && Boolean(entregaSeleccionada) && (!envioCorreo || pagoPendiente))
-
-  async function cambiarTarifa(operacion) {
-    if (solicitudEnCurso.current || !editable || !datosGuardados) return
-    solicitudEnCurso.current = true
-    setProcesando(true)
-    setError('')
-    try {
-      const envio = await operacion()
-      const actualizado = await obtenerPedidoCheckout()
-      if (!actualizado || String(actualizado.id) !== String(pedido.id) || String(envio.pedidoId) !== String(pedido.id)) {
-        throw new Error('El carrito cambió. Actualizá el resumen.')
-      }
-      aplicarDatosPedido(actualizado)
-      setEnvioCorreo(envio)
-      setDestinoCorreo(formularioDesdeEnvioCorreo(envio))
-      setDatosGuardados(true)
-      const opciones = await consultarOpciones(actualizado)
-      setMetodoPago(opciones.pago)
-      setAhora(Date.now())
-    } catch (fallo) {
-      setError(fallo.message || 'No pudimos actualizar el costo del envío.')
-      // Conservar el error y bloquear el pago hasta volver a consultar el registro.
-      setMetodoPago(null)
-    } finally {
-      solicitudEnCurso.current = false
-      setProcesando(false)
-    }
-  }
+    !esRetornoPago && tieneProductos &&
+    (editable ? datosGuardados && telefonoValido && entregaConfirmada && Boolean(metodoPago?.isEligible) :
+      esperandoPago && pagoPendiente && Boolean(entregaSeleccionada))
 
   async function volverACotizar() {
     if (solicitudEnCurso.current || ocupado || !pedido) return
@@ -545,7 +663,16 @@ function FinalizarCompra() {
     setError('')
 
     try {
-      if (editable && modalidadEntrega === 'correo' && envioCorreo) await verificarTarifaCorreo()
+      if (editable && modalidadEntrega === 'correo' && !repartoTandil && envioCorreo) {
+        try { await verificarTarifaCorreo() }
+        catch (fallo) {
+          setDatosGuardados(false)
+          setEnvioCorreo(actual => actual ? { ...actual, cotizacion: null, estadoCotizacion: 'VENCIDA' } : actual)
+          setSeleccionPrevia(null)
+          setPrevia({ clave: '', cotizacion: null, error: '' })
+          throw fallo
+        }
+      }
       const resultado = await iniciarPagoMercadoPago({
         codigoMetodo: CODIGO_MERCADO_PAGO,
         pedidoId: pedido.id,
@@ -564,6 +691,13 @@ function FinalizarCompra() {
 
         if (actualizado) {
           setPedido(actualizado)
+          if (actualizado.state === 'AddingItems' && modalidadEntrega === 'correo' &&
+              /costo del envío cambió|opciones antes de pagar|paquete cambió|envío no coincide/i.test(fallo.message || '')) {
+            setDatosGuardados(false)
+            setEnvioCorreo(actual => actual ? { ...actual, cotizacion: null, estadoCotizacion: 'VENCIDA' } : actual)
+            setSeleccionPrevia(null)
+            setPrevia({ clave: '', cotizacion: null, error: '' })
+          }
         }
       } catch {
         // El botón Actualizar resumen permite reintentarlo.
@@ -607,7 +741,7 @@ function FinalizarCompra() {
           </p>
         )}
 
-        {error && (
+        {error && !editable && (
           <p
             className="finalizar-compra__mensaje"
             role="alert"
@@ -732,57 +866,86 @@ function FinalizarCompra() {
 
                       <div className="estructura__campo">
                         <label htmlFor="compra-telefono">
-                          Teléfono
+                          Teléfono (obligatorio)
                         </label>
                         <input
                           id="compra-telefono"
                           name="telefono"
                           type="tel"
                           autoComplete="tel"
+                          placeholder="Ej. +54 9 249 1234567"
+                          aria-describedby="compra-telefono-ayuda"
+                          aria-invalid={Boolean(comprador.telefono && !telefonoValido)}
                           value={comprador.telefono}
                           onChange={cambiarComprador}
                           maxLength={30}
                           required
                         />
+                        <small id="compra-telefono-ayuda">{comprador.telefono && !telefonoValido
+                          ? 'Ingresá un número válido con código de área.'
+                          : 'Usaremos este número para coordinar la entrega de tu pedido.'}</small>
                       </div>
                     </div>
                   </fieldset>
 
                   <fieldset disabled={ocupado}>
                     <legend>Forma de entrega</legend>
-                    <div className="estructura__campo">
-                      <label htmlFor="forma-entrega">¿Cómo querés recibir tu compra?</label>
-                      <select id="forma-entrega" value={modalidadEntrega} onChange={evento => {
-                        setModalidadEntrega(evento.target.value)
-                        invalidarDatosGuardados()
-                      }}>
-                        <option value="zonas">Envío a domicilio</option>
-                        {modalidadEntrega === 'correo' && <option value="correo" disabled>Correo Argentino — pendiente de habilitación</option>}
-                        <option value="local">Retiro en el local — sin cargo</option>
-                      </select>
+                    <div className="finalizar-compra__tarifas">
+                      <label className="finalizar-compra__opcion-entrega">
+                        <input type="radio" name="forma-entrega" checked={modalidadEntrega === 'correo' && destinoCorreo.modalidad === 'D'}
+                          onChange={() => cambiarFormaEntrega('D')} />
+                        <span className="finalizar-compra__opcion-nombre">Envío a domicilio
+                          <small>Gratis dentro de Tandil</small>
+                        </span>
+                      </label>
+                      {!destinoTandil && (correoDisponible || (modalidadEntrega === 'correo' && destinoCorreo.modalidad === 'S')) &&
+                        <label className="finalizar-compra__opcion-entrega">
+                          <input type="radio" name="forma-entrega" checked={modalidadEntrega === 'correo' && destinoCorreo.modalidad === 'S'}
+                            onChange={() => cambiarFormaEntrega('S')} disabled={!correoDisponible} />
+                          <span className="finalizar-compra__opcion-nombre">Retiro en sucursal de Correo Argentino</span>
+                        </label>
+                      }
+                      <label className="finalizar-compra__opcion-entrega">
+                        <input type="radio" name="forma-entrega" checked={modalidadEntrega === 'local'}
+                          onChange={() => cambiarFormaEntrega('local')} />
+                        <span className="finalizar-compra__opcion-nombre">Retiro en el local
+                          <small>Pinto 680, Tandil</small>
+                        </span>
+                        <strong>Gratis</strong>
+                      </label>
                     </div>
-                    {modalidadEntrega === 'local' && <p>Retirá en Pinto 680, Tandil, Buenos Aires. Sin costo de entrega.</p>}
                   </fieldset>
-
-                  {modalidadEntrega === 'zonas' && <FormularioEnvioZona
-                    valor={direccion} deshabilitado={ocupado}
-                    onCambiar={valor => { setDireccion(valor); invalidarDatosGuardados() }}
-                  />}
 
                   {modalidadEntrega === 'correo' && <FormularioEnvioCorreo
                     valor={destinoCorreo}
                     onCambiar={valor => {
-                      setDestinoCorreo(valor)
+                      const destino = ajustarModalidadDestinoCorreo(valor)
+                      if (clavePrecotizacionCorreo(pedido, destino) !== clavePrevia) setSeleccionPrevia(null)
+                      setDestinoCorreo(destino)
                       invalidarDatosGuardados()
                     }}
                     deshabilitado={ocupado}
-                  />}
+                  >
+                    {repartoTandil ? <div className="finalizar-compra__tarifas" role="status">
+                      <div className="finalizar-compra__opcion-entrega finalizar-compra__reparto-local">
+                        <span className="finalizar-compra__opcion-nombre">
+                          Entrega a domicilio — El Vestidor
+                          <small>El comercio se comunicará con vos para coordinar la entrega.</small>
+                        </span>
+                        <strong>Gratis</strong>
+                      </div>
+                    </div> : !correoDisponible ? (
+                      <p className="finalizar-compra__envio-estado" role="status">Correo Argentino no está disponible en este momento. Podés retirar en el local o intentar nuevamente.</p>
+                    ) : <CotizacionEnvioCorreo cotizacion={cotizacionVisible} cargando={necesitaPrevia}
+                      error={errorPrevia} producto={tarifaPrevia?.producto} deshabilitado={ocupado}
+                      formatoPrecio={mostrarPrecio} onSeleccionar={elegirTarifaPrevia} onReintentar={reintentarPrevia} />}
+                  </FormularioEnvioCorreo>}
 
-                  <Boton type="submit" disabled={ocupado ||
-                    (modalidadEntrega === 'correo' && destinoCorreo.modalidad === 'S' && !destinoCorreo.codigoSucursal)}>
-                    {procesando
-                      ? 'Procesando...'
-                      : 'Guardar datos y entrega'}
+                  {error && <p className="finalizar-compra__mensaje" role="alert">{error}</p>}
+                  <Boton type="submit" disabled={ocupado || (datosGuardados && entregaConfirmada) ||
+                    (modalidadEntrega === 'correo' && !repartoTandil && (!correoDisponible || !tarifaPrevia))}>
+                    {procesando ? 'Procesando...' : datosGuardados && entregaConfirmada
+                      ? 'Entrega confirmada' : 'Confirmar datos y entrega'}
                   </Boton>
                 </form>
               ) : (
@@ -821,46 +984,10 @@ function FinalizarCompra() {
                 </section>
               )}
 
-              {editable && modalidadEntrega === 'correo' && (
-                <section className="finalizar-compra__panel" aria-live="polite">
-                  <h2>Envío por Correo Argentino</h2>
-                  {datosGuardados && envioCorreo ? (
-                    <>
-                      <p>Destino guardado para este pedido.</p>
-                      <p>{envioCorreo.modalidad === 'S'
-                        ? `Retiro en sucursal: ${envioCorreo.sucursal?.nombre || ''}`
-                        : 'Entrega a domicilio'}</p>
-                      <p>{envioCorreo.destino.calle} {envioCorreo.destino.numero}, {' '}
-                        {envioCorreo.destino.localidad} — {envioCorreo.destino.codigoPostal}</p>
-                    </>
-                  ) : <p>Completá y guardá tus datos y el destino del envío.</p>}
-                  <p>El servicio elegido y su precio se confirman antes de pagar.</p>
-                </section>
-              )}
-              {editable && modalidadEntrega === 'zonas' && datosGuardados && envioZonaConfirmado(pedido) && (
-                <section className="finalizar-compra__panel" aria-live="polite">
-                  <h2>Envío a domicilio</h2>
-                  <p>{pedido.shippingLines[0].shippingMethod.name}</p>
-                  <p>Costo de envío: {mostrarPrecio(pedido.shippingWithTax)}.</p>
-                  <p>Productos y envío se cobran juntos al confirmar la compra.</p>
-                </section>
-              )}
-              {editable && modalidadEntrega === 'local' && datosGuardados && retiroConfirmado && (
-                <section className="finalizar-compra__panel"><h2>Retiro en el local</h2>
-                  <p>Pinto 680, Tandil, Buenos Aires. Entrega sin cargo.</p>
-                </section>
-              )}
-              {editable && modalidadEntrega === 'correo' && datosGuardados && envioCorreo && (
-                <CotizacionEnvioCorreo envio={envioCorreo} ocupado={ocupado} ahora={ahora}
-                  formatoPrecio={mostrarPrecio}
-                  onCotizar={() => cambiarTarifa(() => cotizarEnvioCorreo(envioCorreo))}
-                  onSeleccionar={producto => producto && cambiarTarifa(() => seleccionarTarifaCorreo(envioCorreo, producto))}
-                />
-              )}
-              {esperandoPago && envioCorreo && !pagoPendiente && (
+              {!esRetornoPago && esperandoPago && !pagoPendiente && (
                 <section className="finalizar-compra__panel">
-                  <p>El pago no llegó a iniciarse. Podés volver a revisar la cotización del envío.</p>
-                  <Boton onClick={volverACotizar} disabled={ocupado}>Volver a cotizar</Boton>
+                  <p>No hay un pago abierto. Podés volver a revisar los datos y la entrega antes de pagar.</p>
+                  <Boton onClick={volverACotizar} disabled={ocupado}>Revisar datos y entrega</Boton>
                 </section>
               )}
             </div>
@@ -910,7 +1037,10 @@ function FinalizarCompra() {
                 <div>
                   <dt>Entrega</dt>
                   <dd>
-                    {editable ? (datosGuardados && entregaConfirmada ? mostrarPrecio(pedido.shippingWithTax) : modalidadEntrega !== 'correo' ? 'A confirmar' : 'Pendiente de cotización') :
+                    {editable ? (datosGuardados && entregaConfirmada
+                      ? (pedido.shippingWithTax === 0 ? 'Gratis' : mostrarPrecio(pedido.shippingWithTax))
+                      : precioPrevia !== null ? (precioPrevia === 0 ? 'Gratis' : mostrarPrecio(precioPrevia))
+                      : modalidadEntrega !== 'correo' ? 'A confirmar' : 'A calcular') :
                       esRetornoPago || entregaSeleccionada
                         ? mostrarPrecio(pedido.shippingWithTax) : 'A seleccionar'}
                   </dd>
@@ -924,11 +1054,11 @@ function FinalizarCompra() {
                         : 'Total del pedido'
                       : (editable ? datosGuardados && entregaConfirmada : entregaSeleccionada)
                         ? 'Total'
-                        : 'Total sin entrega'}
+                        : editable && precioPrevia !== null ? 'Total estimado' : 'Total sin entrega'}
                   </dt>
                   <dd>
                     {mostrarPrecio(editable && !(datosGuardados && entregaConfirmada)
-                      ? pedido.totalWithTax - pedido.shippingWithTax
+                      ? pedido.totalWithTax - pedido.shippingWithTax + (precioPrevia ?? 0)
                       : pedido.totalWithTax)}
                   </dd>
                 </div>
@@ -957,13 +1087,13 @@ function FinalizarCompra() {
               ) : (
                 <>
                   {!datosGuardados && editable && (
-                    <p>Guardá tus datos para continuar.</p>
+                    <p>Confirmá tus datos y entrega para continuar.</p>
                   )}
 
                   {datosGuardados &&
                     !entregaConfirmada &&
                     editable && (
-                      <p>{modalidadEntrega === 'local' ? 'Guardá tus datos y confirmá el retiro antes de pagar.' : 'El envío necesita una tarifa confirmada antes de pagar.'}</p>
+                      <p>{modalidadEntrega === 'local' ? 'Confirmá el retiro antes de pagar.' : 'Elegí y confirmá la entrega antes de pagar.'}</p>
                     )}
 
                   {datosGuardados &&
@@ -983,7 +1113,7 @@ function FinalizarCompra() {
                     {procesando
                       ? 'Procesando...'
                       : editable && !entregaConfirmada
-                        ? modalidadEntrega === 'local' ? 'Confirmá el retiro en el local' : modalidadEntrega === 'zonas' ? 'Guardá la dirección de entrega' : 'Envío pendiente de cotización'
+                        ? modalidadEntrega === 'local' ? 'Confirmá el retiro en el local' : 'Confirmá la entrega'
                         : pagoPendiente
                           ? 'Continuar pago en Mercado Pago'
                           : 'Pagar con Mercado Pago'}
