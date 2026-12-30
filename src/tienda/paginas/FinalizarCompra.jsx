@@ -118,8 +118,18 @@ function FinalizarCompra() {
   const parametros = new URLSearchParams(ubicacion.search)
   const esRetornoPago = parametros.has('retornoPago')
   const retornoFallido = parametros.get('retornoPago') === 'failure'
+  const codigoPedidoRetorno = parametros.get('pedidoPago') || ''
+  const intentoPedidoRetorno = parametros.get('intentoPago') || ''
+  const referenciaRetornoValida =
+    /^[A-Za-z0-9_-]{1,100}$/.test(codigoPedidoRetorno) &&
+    /^[1-9]\d{0,8}$/.test(intentoPedidoRetorno)
 
-  const [pedido, setPedido] = useState(null)
+  const [pedidoCargado, setPedido] = useState(null)
+  // Al cambiar la referencia, no mostrar datos del pedido anterior mientras
+  // se ejecuta la nueva consulta.
+  const pedido = !esRetornoPago ||
+    (referenciaRetornoValida && pedidoCargado?.code === codigoPedidoRetorno)
+    ? pedidoCargado : null
   const [comprador, setComprador] = useState(COMPRADOR_INICIAL)
   const [direccion, setDireccion] = useState(DIRECCION_INICIAL)
   const [envioCorreo, setEnvioCorreo] = useState(null)
@@ -250,9 +260,9 @@ function FinalizarCompra() {
 
       try {
         // El parámetro del retorno nunca acredita el pago.
-        // Consultamos el pedido guardado usando la sesión de tienda.
+        // Consultamos únicamente la referencia del retorno, con la sesión de tienda.
         const resultado = esRetornoPago
-          ? await obtenerCompraRealizada()
+          ? await obtenerCompraRealizada(referenciaRetornoValida ? codigoPedidoRetorno : '')
           : await obtenerPedidoCheckout()
 
         if (!activo) {
@@ -268,7 +278,13 @@ function FinalizarCompra() {
 
           const claveRecuperacion = JSON.stringify([resultado?.id, resultado?.state,
             resultado?.payments?.map(pago => [pago.id, pago.state])])
-          const requiereRecuperacion = !compraConfirmada(resultado) && resultado?.active &&
+          // Un retorno de un intento anterior no debe recuperar un carrito
+          // cuyo pago ya se reintentó. El servidor conserva sus validaciones.
+          const intentosActuales = (resultado?.payments || [])
+            .filter(pago => pago.method === CODIGO_MERCADO_PAGO).length
+          const esIntentoActual = Number(intentoPedidoRetorno) === intentosActuales
+          const requiereRecuperacion = esIntentoActual &&
+              !compraConfirmada(resultado) && resultado?.active &&
               (resultado.state === 'AddingItems' ||
                 (resultado.state === 'ArrangingPayment' &&
                  (retornoFallido || pagoCerradoSinAcreditacion(resultado))))
@@ -279,7 +295,7 @@ function FinalizarCompra() {
             try {
               await recuperarCarritoParaEditar(resultado.id)
               if (activo) {
-                olvidarCodigoPedidoPago()
+                olvidarCodigoPedidoPago(resultado.code)
                 navigate({ pathname: ubicacion.pathname, search: '' }, {
                   replace: true,
                   state: { carritoRecuperadoSinPago: resultado.code },
@@ -361,7 +377,8 @@ function FinalizarCompra() {
       activo = false
       window.clearTimeout(temporizador)
     }
-  }, [esRetornoPago, retornoFallido, revision, navigate, ubicacion.pathname])
+  }, [esRetornoPago, retornoFallido, codigoPedidoRetorno, intentoPedidoRetorno,
+    referenciaRetornoValida, revision, navigate, ubicacion.pathname])
 
   function invalidarDatosGuardados() {
     setDatosGuardados(false)
@@ -576,7 +593,7 @@ function FinalizarCompra() {
 
   function seguirComprando() {
     if (confirmado) {
-      olvidarCodigoPedidoPago()
+      olvidarCodigoPedidoPago(pedido.code)
     }
   }
 
@@ -631,13 +648,14 @@ function FinalizarCompra() {
           <section className="finalizar-compra__vacio">
             <h2>No pudimos recuperar tu compra</h2>
             <p>
-              No vuelvas a pagar. Podés reintentar la consulta
-              con la misma sesión de tienda.
+              {referenciaRetornoValida
+                ? 'No vuelvas a pagar. Podés reintentar la consulta con la misma sesión de tienda.'
+                : 'Este retorno no identifica una compra. No vuelvas a pagar; consultá a la tienda indicando el código de tu pedido.'}
             </p>
 
             <Boton
               onClick={actualizarResumen}
-              disabled={ocupado}
+              disabled={ocupado || !referenciaRetornoValida}
             >
               Consultar de nuevo
             </Boton>
