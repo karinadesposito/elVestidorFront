@@ -40,3 +40,23 @@ export async function validarDireccionEnvioZona(direccion) {
   }
   return true
 }
+
+// Consulta local del catálogo del backend, no depende de MiCorreo.
+const DESTINOS_POSTALES = gql`query DestinosEnvioPorCodigoPostal($codigoPostal: String!) {
+  destinosEnvioPorCodigoPostal(codigoPostal: $codigoPostal) {
+    codigoProvincia localidades
+  }
+}`
+export async function obtenerDestinosEnvioPorCodigoPostal(codigoPostal) {
+  const postal = String(codigoPostal ?? '').trim().toUpperCase()
+  if (!/^(?:\d{4}|[A-Z]\d{4}(?:[A-Z]{3})?)$/.test(postal)) return []
+  const { data } = await clienteTienda.query({ query: DESTINOS_POSTALES,
+    variables: { codigoPostal: postal }, fetchPolicy: 'network-only' })
+  const destinos = data?.destinosEnvioPorCodigoPostal
+  if (!Array.isArray(destinos) || destinos.some(d => !d ||
+    typeof d.codigoProvincia !== 'string' || !Array.isArray(d.localidades) ||
+    !d.localidades.length || d.localidades.some(l => typeof l !== 'string' || !l.trim()))) {
+    throw new Error('No pudimos comprobar el código postal. Intentá nuevamente.')
+  }
+  return destinos
+}

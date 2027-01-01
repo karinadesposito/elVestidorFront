@@ -336,3 +336,57 @@
     justify-self: start;
   }
 }
+/* Opciones visibles de entrega, con un solo precio y controles nativos accesibles. */
+.finalizar-compra__tarifas {
+  display: grid;
+  gap: var(--espacio-2);
+}
+.finalizar-compra__tarifas:not(:first-child),
+.finalizar-compra__domicilio {
+  margin-top: var(--espacio-3);
+}
+.finalizar-compra__opcion-entrega {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  min-height: 3.25rem;
+  padding: var(--espacio-3);
+  border: thin solid var(--color-borde-suave);
+  border-radius: var(--radio-sm);
+  background: var(--color-fondo-alternativo);
+  cursor: pointer;
+  font-size: 0.875rem;
+  color: var(--color-texto-fuerte);
+}
+.finalizar-compra__opcion-entrega:has(input:checked) {
+  border-color: var(--color-texto-fuerte);
+  box-shadow: inset 0 0 0 1px var(--color-texto-fuerte);
+}
+.finalizar-compra__opcion-entrega:has(input:disabled) { opacity: .65; cursor: default; }
+.finalizar-compra__opcion-entrega input {
+  margin: 0;
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  accent-color: var(--color-texto-fuerte);
+}
+.finalizar-compra__opcion-entrega input:focus-visible {
+  outline: 2px solid var(--color-accion);
+  outline-offset: 3px;
+}
+.finalizar-compra__opcion-nombre {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.finalizar-compra__opcion-nombre small {
+  color: var(--color-texto-principal);
+  font-weight: normal;
+}
+.finalizar-compra__opcion-entrega strong { flex: 0 0 auto; white-space: nowrap; }
+.finalizar-compra__ancho { grid-column: 1 / -1; }
+.finalizar-compra__envio-estado { font-size: .875rem; margin-block: var(--espacio-3); }
+.finalizar-compra__envio-estado p { margin: 0 0 var(--espacio-2); }
+
+.finalizar-compra__reparto-local { cursor: default; border-color: var(--color-texto-fuerte); }
