@@ -247,20 +247,21 @@ export function obtenerCodigoPedidoPago() {
   }
 }
 
-export function olvidarCodigoPedidoPago() {
+export function olvidarCodigoPedidoPago(codigoPedido) {
   try {
+    if (codigoPedido !== undefined &&
+        obtenerCodigoPedidoPago() !== codigoPedido) return
     window.sessionStorage.removeItem(CLAVE_PEDIDO_PAGO)
   } catch {
     // No modifica el pedido ni la sesión de Vendure.
   }
 }
 
-export async function obtenerCompraRealizada(
-  codigoPedido = obtenerCodigoPedidoPago(),
-) {
+export async function obtenerCompraRealizada(codigoPedido) {
   const codigo = texto(codigoPedido)
 
-  if (!codigo) {
+  // Un retorno sin referencia no puede recuperar un pedido anterior.
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(codigo)) {
     throw new Error(
       'No encontramos la referencia de esta compra. No vuelvas a pagar; consultá el estado de tu pedido.',
     )
