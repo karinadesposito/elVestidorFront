@@ -65,8 +65,10 @@ const OBTENER_CATALOGO = gql`
           talleId
           talle
           precioConImpuestos
+          precioSinImpuestos
           descuentoPorcentaje
           precioOfertaEstimado
+          precioOfertaSinImpuestos
           moneda
           estadoStock
           disponible
@@ -106,6 +108,7 @@ const OBTENER_DETALLE_PRODUCTO = gql`
         name
         sku
         stockLevel
+        price
         priceWithTax
         currencyCode
         featuredAsset {
@@ -140,6 +143,7 @@ const OBTENER_OFERTAS_DETALLE = gql`
           id
           descuentoPorcentaje
           precioOfertaEstimado
+          precioOfertaSinImpuestos
         }
       }
       siguienteDesplazamiento
@@ -185,6 +189,10 @@ async function obtenerOfertasPorVariante(productoId) {
           ofertas.set(String(variante.id), {
             descuentoPorcentaje: porcentaje,
             precioOfertaEstimado: Number(importe) / 100,
+            precioOfertaSinImpuestos:
+              variante.precioOfertaSinImpuestos == null
+                ? null
+                : variante.precioOfertaSinImpuestos / 100,
           })
         }
       }
@@ -241,11 +249,16 @@ function mapearVariante(variante) {
     talleId: variante.talleId,
     talle: variante.talle,
     precio: variante.precioConImpuestos / 100,
+    precioSinImpuestos: variante.precioSinImpuestos / 100,
     descuentoPorcentaje: variante.descuentoPorcentaje ?? null,
     precioOfertaEstimado:
       variante.precioOfertaEstimado == null
         ? null
         : variante.precioOfertaEstimado / 100,
+    precioOfertaSinImpuestos:
+      variante.precioOfertaSinImpuestos == null
+        ? null
+        : variante.precioOfertaSinImpuestos / 100,
     moneda: variante.moneda,
     estadoStock: variante.estadoStock,
     disponible: variante.disponible,
@@ -329,6 +342,7 @@ function mapearVarianteDetalle(variante) {
     talleId: opcionTalle?.id || null,
     talle: opcionTalle?.name || 'Único',
     precio: variante.priceWithTax / 100,
+    precioSinImpuestos: variante.price / 100,
     moneda: variante.currencyCode,
     estadoStock: variante.stockLevel,
     disponible: variante.stockLevel !== 'OUT_OF_STOCK',
@@ -561,6 +575,7 @@ export async function obtenerDetalleProducto(referenciaProducto) {
     ...(ofertas.get(String(variante.id)) || {
       descuentoPorcentaje: null,
       precioOfertaEstimado: null,
+      precioOfertaSinImpuestos: null,
     }),
   }))
 

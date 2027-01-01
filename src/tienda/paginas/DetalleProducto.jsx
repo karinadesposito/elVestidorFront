@@ -29,6 +29,13 @@ const formatoPrecio = new Intl.NumberFormat('es-AR', {
   maximumFractionDigits: 2,
 })
 
+const formatoPrecioNeto = new Intl.NumberFormat('es-AR', {
+  style: 'currency',
+  currency: 'ARS',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
 function DetalleProducto() {
   const { genero: generoRuta, referenciaProducto } = useParams()
   const genero = generoRuta || 'catalogo'
@@ -208,6 +215,10 @@ function DetalleProducto() {
     porcentajeOferta > 0 &&
     Number.isFinite(precioOferta) &&
     precioOferta < precioReferencia.precio
+
+  const precioSinImpuestos = tieneOferta
+    ? precioReferencia.precioOfertaSinImpuestos
+    : precioReferencia?.precioSinImpuestos
 
   const disponible = Boolean(
     varianteSeleccionada?.disponible,
@@ -445,6 +456,22 @@ function DetalleProducto() {
                   </>
                 ) : (
                   formatoPrecio.format(precioReferencia.precio)
+                )}
+
+                {Number.isFinite(precioSinImpuestos) && (
+                  <small
+                    style={{
+                      display: 'block',
+                      color: '#666666',
+                      fontSize: '0.75rem',
+                      fontWeight: 400,
+                      lineHeight: 1.4,
+                      letterSpacing: 'normal',
+                    }}
+                  >
+                    Precio sin impuestos nacionales:{' '}
+                    {formatoPrecioNeto.format(precioSinImpuestos)}
+                  </small>
                 )}
               </p>
             )}

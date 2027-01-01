@@ -12,6 +12,13 @@ const formatoPrecio = new Intl.NumberFormat('es-AR', {
   maximumFractionDigits: 2,
 })
 
+const formatoPrecioNeto = new Intl.NumberFormat('es-AR', {
+  style: 'currency',
+  currency: 'ARS',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
 function ProductoCard({
   producto,
   alAgregarAlCarrito,
@@ -106,6 +113,19 @@ function ProductoCard({
 
   const mostrarDesde =
     !selectorAbierto && producto.preciosDiferentes
+
+  // El neto corresponde siempre a la misma variante del precio visible.
+  const varianteDelPrecio = selectorAbierto
+    ? varianteSeleccionada
+    : (producto.variantes || []).find(variante =>
+      tieneOferta
+        ? variante.precioOfertaEstimado === precioOferta
+        : variante.precio === precio,
+    )
+
+  const precioSinImpuestos = tieneOferta
+    ? varianteDelPrecio?.precioOfertaSinImpuestos
+    : varianteDelPrecio?.precioSinImpuestos
 
   const ocupado = agregando || cargandoCarrito
 
@@ -342,6 +362,22 @@ function ProductoCard({
             )
           ) : (
             'Precio no disponible'
+          )}
+
+          {tienePrecio && Number.isFinite(precioSinImpuestos) && (
+            <small
+              style={{
+                display: 'block',
+                color: '#666666',
+                fontSize: '0.6875rem',
+                fontWeight: 400,
+                lineHeight: 1.4,
+              }}
+            >
+              Precio sin impuestos nacionales:{' '}
+              {(mostrarDesde || (tieneOferta && usaOfertaDeVariante)) ? 'desde ' : ''}
+              {formatoPrecioNeto.format(precioSinImpuestos)}
+            </small>
           )}
         </p>
 
