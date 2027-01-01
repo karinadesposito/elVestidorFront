@@ -31,8 +31,8 @@ import {
 import '../../estilos/FinalizarCompra.css'
 
 const CODIGO_MERCADO_PAGO = 'mercado-pago-checkout-pro'
-// Habilitación transitoria sólo en desarrollo hasta completar las pruebas de integración.
-const CORREO_EN_PRUEBAS = import.meta.env.DEV
+// Correo Argentino sólo se habilita si la variable es exactamente "true". Si falta, queda apagado.
+const CORREO_EN_PRUEBAS = import.meta.env.VITE_CORREO_ARGENTINO_HABILITADO === 'true'
 
 async function disponibilidadCorreoCheckout(pedido) {
   if (!CORREO_EN_PRUEBAS || !pedido?.active || pedido.state !== 'AddingItems' || !pedido.totalQuantity) return false
